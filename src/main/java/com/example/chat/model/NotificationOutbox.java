@@ -5,6 +5,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -27,7 +28,7 @@ public class NotificationOutbox {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
-    private String payload;
+    private Map<String, Object> payload;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -70,8 +71,8 @@ public class NotificationOutbox {
     public void setAggregateId(UUID aggregateId) { this.aggregateId = aggregateId; }
     public User getRecipient() { return recipient; }
     public void setRecipient(User recipient) { this.recipient = recipient; }
-    public String getPayload() { return payload; }
-    public void setPayload(String payload) { this.payload = payload; }
+    public Map<String, Object> getPayload() { return payload; }
+    public void setPayload(Map<String, Object> payload) { this.payload = payload; }
     public NotificationOutboxStatus getStatus() { return status; }
     public void setStatus(NotificationOutboxStatus status) { this.status = status; }
     public int getAttempts() { return attempts; }

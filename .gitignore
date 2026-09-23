@@ -36,3 +36,4 @@ build/
 src/main/resources/service-account.json
 src/main/resources/.env
 graphify-out/*
+**/*.md

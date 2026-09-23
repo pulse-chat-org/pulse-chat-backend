@@ -12,6 +12,7 @@ import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.constants.HttpConstants;
 import com.example.chat.constants.ResponseFieldConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
@@ -25,6 +26,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class FirebaseAuthFilter extends OncePerRequestFilter {
 
     private final ObjectMapper mapper = new ObjectMapper();
+    private final FirebaseApp firebaseApp;
+
+    public FirebaseAuthFilter(FirebaseApp firebaseApp) {
+        this.firebaseApp = firebaseApp;
+    }
 
     private Map<String, String> err(String code, String text) {
         return Map.of(ResponseFieldConstants.ERROR_CODE, code, ResponseFieldConstants.ERROR_TEXT, text);
@@ -51,7 +57,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
         String idToken = auth.substring(HttpConstants.BEARER_PREFIX.length());
         try {
-            FirebaseToken decoded = FirebaseAuth.getInstance().verifyIdToken(idToken);
+            FirebaseToken decoded = FirebaseAuth.getInstance(firebaseApp).verifyIdToken(idToken);
             // Optionally set attribute for downstream controllers
             request.setAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE, decoded.getUid());
             filterChain.doFilter(request, response);

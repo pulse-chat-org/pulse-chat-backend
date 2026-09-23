@@ -11,6 +11,10 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
 
     List<Device> findByUserId(UUID userId);
 
+    List<Device> findByUserIdAndEnabledTrueAndFcmTokenIsNotNull(UUID userId);
+
+    Optional<Device> findByIdAndUserId(UUID id, UUID userId);
+
     Optional<Device> findByDeviceId(String deviceId);
 
     Optional<Device> findByAppInstanceId(String appInstanceId);
