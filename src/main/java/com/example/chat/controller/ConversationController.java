@@ -1,6 +1,6 @@
 package com.example.chat.controller;
 
-import com.example.chat.constants.ApiPathConstants;
+import com.example.chat.constants.MessageConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.dto.*;
 import com.example.chat.service.ConversationService;
@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping(ApiPathConstants.CONVERSATIONS)
+@RequestMapping("/api/conversations")
 public class ConversationController {
 
     private final ConversationService conversationService;
@@ -46,7 +46,7 @@ public class ConversationController {
             @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
             @PathVariable UUID conversationId,
             @RequestParam(required = false) UUID cursor,
-            @RequestParam(defaultValue = "30") int size
+            @RequestParam(defaultValue = MessageConstants.DEFAULT_PAGE_SIZE_TEXT) int size
     ) {
         return ResponseEntity.ok(messageService.getMessages(firebaseUid, conversationId, cursor, size));
     }
@@ -65,9 +65,9 @@ public class ConversationController {
     public ResponseEntity<Void> markRead(
             @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
             @PathVariable UUID conversationId,
-            @RequestParam UUID messageId
+            @Valid @RequestBody ConversationReadRequest request
     ) {
-        messageService.markRead(firebaseUid, conversationId, messageId);
+        messageService.markRead(firebaseUid, conversationId, request.messageId(), request.version());
         return ResponseEntity.noContent().build();
     }
 }

@@ -13,6 +13,7 @@ public record ConversationResponse(
         String otherUsername,
         String otherFirstName,
         String otherLastName,
+        String otherAvatarUrl,
         MessageResponse lastMessage,
         long unreadCount,
         LocalDateTime lastMessageAt,

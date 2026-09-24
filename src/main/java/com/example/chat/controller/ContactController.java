@@ -3,7 +3,6 @@ package com.example.chat.controller;
 import com.example.chat.dto.ContactCreateRequest;
 import com.example.chat.dto.ContactResponse;
 import com.example.chat.dto.ContactUpdateRequest;
-import com.example.chat.constants.ApiPathConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.constants.ResponseFieldConstants;
 import com.example.chat.service.ContactService;
@@ -17,7 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping(ApiPathConstants.CONTACTS)
+@RequestMapping("/api/contacts")
 public class ContactController {
 
     private final ContactService contactService;

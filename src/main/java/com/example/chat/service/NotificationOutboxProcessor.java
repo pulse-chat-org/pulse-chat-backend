@@ -1,5 +1,7 @@
 package com.example.chat.service;
 
+import com.example.chat.constants.NotificationConstants;
+import com.example.chat.constants.OutboxConstants;
 import com.example.chat.model.Device;
 import com.example.chat.notification.ClaimedOutboxEvent;
 import com.example.chat.notification.PushNotification;
@@ -16,7 +18,10 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-@ConditionalOnProperty(name = "notification.outbox.enabled", havingValue = "true")
+@ConditionalOnProperty(
+        name = OutboxConstants.ENABLED_PROPERTY,
+        havingValue = OutboxConstants.ENABLED_VALUE
+)
 public class NotificationOutboxProcessor {
 
     private final OutboxClaimService claimService;
@@ -31,10 +36,10 @@ public class NotificationOutboxProcessor {
             OutboxClaimService claimService,
             DeviceRepository deviceRepository,
             PushNotificationGateway pushGateway,
-            @Value("${notification.outbox.batch-size:50}") int batchSize,
-            @Value("${notification.outbox.lease-seconds:60}") int leaseSeconds,
-            @Value("${notification.outbox.max-attempts:5}") int maxAttempts,
-            @Value("${notification.outbox.base-retry-seconds:10}") int baseRetrySeconds
+            @Value(OutboxConstants.BATCH_SIZE_PROPERTY) int batchSize,
+            @Value(OutboxConstants.LEASE_SECONDS_PROPERTY) int leaseSeconds,
+            @Value(OutboxConstants.MAX_ATTEMPTS_PROPERTY) int maxAttempts,
+            @Value(OutboxConstants.BASE_RETRY_SECONDS_PROPERTY) int baseRetrySeconds
     ) {
         this.claimService = claimService;
         this.deviceRepository = deviceRepository;
@@ -45,7 +50,7 @@ public class NotificationOutboxProcessor {
         this.baseRetrySeconds = baseRetrySeconds;
     }
 
-    @Scheduled(fixedDelayString = "${notification.outbox.fixed-delay-ms:1000}")
+    @Scheduled(fixedDelayString = OutboxConstants.FIXED_DELAY_PROPERTY)
     public void processBatch() {
         claimService.claim(batchSize, leaseSeconds).forEach(this::process);
     }
@@ -70,7 +75,13 @@ public class NotificationOutboxProcessor {
 
     private void send(ClaimedOutboxEvent event, Device device) {
         try {
-            pushGateway.send(new PushNotification(device.getFcmToken(), toData(event)));
+            pushGateway.send(
+                    new PushNotification(
+                            device.getFcmToken(),
+                            device.getPlatform(),
+                            toData(event)
+                    )
+            );
         } catch (PushNotificationException exception) {
             if (exception.isInvalidToken()) {
                 device.setFcmToken(null);
@@ -84,9 +95,9 @@ public class NotificationOutboxProcessor {
 
     private Map<String, String> toData(ClaimedOutboxEvent event) {
         Map<String, String> data = new LinkedHashMap<>();
-        data.put("eventId", event.id().toString());
-        data.put("eventType", event.eventType());
-        data.put("aggregateId", event.aggregateId().toString());
+        data.put(NotificationConstants.EVENT_ID, event.id().toString());
+        data.put(NotificationConstants.EVENT_TYPE, event.eventType());
+        data.put(NotificationConstants.AGGREGATE_ID, event.aggregateId().toString());
         event.payload().forEach((key, value) -> {
             if (value != null) {
                 data.put(key, String.valueOf(value));

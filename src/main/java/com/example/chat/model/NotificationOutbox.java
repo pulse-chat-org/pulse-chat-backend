@@ -2,6 +2,10 @@ package com.example.chat.model;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.Check;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
@@ -9,7 +13,20 @@ import java.util.Map;
 import java.util.UUID;
 
 @Entity
-@Table(name = "notification_outbox")
+@Table(
+        name = "notification_outbox",
+        indexes = {
+                @Index(
+                        name = "idx_notification_outbox_dispatch",
+                        columnList = "status, available_at, created_at"
+                ),
+                @Index(
+                        name = "idx_notification_outbox_recipient_created",
+                        columnList = "recipient_id, created_at DESC"
+                )
+        }
+)
+@Check(name = "ck_notification_outbox_attempts", constraints = "attempts >= 0")
 public class NotificationOutbox {
 
     @Id
@@ -24,6 +41,7 @@ public class NotificationOutbox {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "recipient_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private User recipient;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -32,15 +50,19 @@ public class NotificationOutbox {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
+    @ColumnDefault("'PENDING'")
     private NotificationOutboxStatus status = NotificationOutboxStatus.PENDING;
 
     @Column(nullable = false)
+    @ColumnDefault("0")
     private int attempts;
 
     @Column(name = "available_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime availableAt;
 
     @Column(name = "created_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
     @Column(name = "processed_at")

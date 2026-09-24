@@ -1,6 +1,5 @@
 package com.example.chat.controller;
 
-import com.example.chat.constants.ApiPathConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.dto.DeviceRegisterRequest;
 import com.example.chat.dto.DeviceResponse;
@@ -18,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping(ApiPathConstants.DEVICES)
+@RequestMapping("/api/devices")
 public class DeviceController {
 
     private final DeviceService deviceService;

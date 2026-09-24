@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 public interface MessageRepository extends JpaRepository<Message, UUID> {
@@ -37,4 +38,5 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     long countByConversationIdAndCreatedAtAfter(UUID conversationId, LocalDateTime createdAt);
 
     long countByConversationId(UUID conversationId);
+
 }

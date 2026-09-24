@@ -15,6 +15,8 @@ public record MessageResponse(
         MessageType messageType,
         String content,
         MessageStatus status,
+        int version,
+        MessageTransferSummary transfer,
         LocalDateTime createdAt,
         LocalDateTime editedAt,
         LocalDateTime deletedAt,

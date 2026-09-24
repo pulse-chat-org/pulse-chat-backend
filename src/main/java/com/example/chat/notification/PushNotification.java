@@ -4,6 +4,7 @@ import java.util.Map;
 
 public record PushNotification(
         String token,
+        String platform,
         Map<String, String> data
 ) {
     public PushNotification {

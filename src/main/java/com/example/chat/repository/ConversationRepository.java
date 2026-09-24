@@ -14,10 +14,13 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
     Optional<Conversation> findByDirectKey(String directKey);
 
     @Query("""
-            SELECT conversation
+            SELECT DISTINCT conversation
             FROM Conversation conversation
             JOIN ConversationParticipant participant
               ON participant.conversation = conversation
+            LEFT JOIN FETCH conversation.lastMessage lastMessage
+            LEFT JOIN FETCH lastMessage.sender
+            LEFT JOIN FETCH lastMessage.replyToMessage
             WHERE participant.user.id = :userId
               AND participant.leftAt IS NULL
             ORDER BY conversation.lastMessageAt DESC NULLS LAST, conversation.createdAt DESC

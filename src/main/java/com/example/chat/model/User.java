@@ -1,6 +1,7 @@
 package com.example.chat.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -30,7 +31,11 @@ public class User {
     @Column(name = "phone_number", length = 30)
     private String phoneNumber;
 
+    @Column(name = "avatar_object_key", length = 1024)
+    private String avatarObjectKey;
+
     @Column(name = "created_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
     public User() {
@@ -96,6 +101,10 @@ public class User {
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
     }
+
+    public String getAvatarObjectKey() { return avatarObjectKey; }
+
+    public void setAvatarObjectKey(String avatarObjectKey) { this.avatarObjectKey = avatarObjectKey; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

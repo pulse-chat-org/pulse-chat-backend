@@ -1,5 +1,6 @@
 package com.example.chat.service;
 
+import com.example.chat.constants.OutboxConstants;
 import com.example.chat.model.NotificationOutbox;
 import com.example.chat.model.NotificationOutboxStatus;
 import com.example.chat.notification.ClaimedOutboxEvent;
@@ -13,8 +14,6 @@ import java.util.UUID;
 
 @Service
 public class OutboxClaimService {
-
-    private static final int MAX_ERROR_LENGTH = 4000;
 
     private final NotificationOutboxRepository outboxRepository;
 
@@ -82,14 +81,17 @@ public class OutboxClaimService {
     }
 
     private long retryDelaySeconds(int attempts, int baseRetrySeconds) {
-        int exponent = Math.min(Math.max(attempts - 1, 0), 10);
+        int exponent = Math.min(
+                Math.max(attempts - 1, 0),
+                OutboxConstants.MAX_RETRY_EXPONENT
+        );
         return (long) baseRetrySeconds * (1L << exponent);
     }
 
     private String truncate(String error) {
-        if (error == null || error.length() <= MAX_ERROR_LENGTH) {
+        if (error == null || error.length() <= OutboxConstants.MAX_ERROR_LENGTH) {
             return error;
         }
-        return error.substring(0, MAX_ERROR_LENGTH);
+        return error.substring(0, OutboxConstants.MAX_ERROR_LENGTH);
     }
 }

@@ -7,7 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.example.chat.constants.ApiPathConstants;
+import com.example.chat.constants.ErrorCodeConstants;
+import com.example.chat.constants.ErrorMessageConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.constants.HttpConstants;
 import com.example.chat.constants.ResponseFieldConstants;
@@ -42,7 +43,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
         // allow unauthenticated admin auth endpoints
-        if (path.startsWith(ApiPathConstants.ADMIN_AUTH)) {
+        if (path.startsWith("/api/admin/auth")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -51,21 +52,24 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
         if (auth == null || !auth.startsWith(HttpConstants.BEARER_PREFIX)) {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(HttpConstants.JSON_CONTENT_TYPE);
-            response.getWriter().write(mapper.writeValueAsString(err("NO_TOKEN", "Missing Authorization Bearer token")));
+            response.getWriter().write(mapper.writeValueAsString(err(
+                    ErrorCodeConstants.NO_TOKEN,
+                    ErrorMessageConstants.MISSING_BEARER_TOKEN
+            )));
             return;
         }
 
         String idToken = auth.substring(HttpConstants.BEARER_PREFIX.length());
         try {
-            FirebaseToken decoded = FirebaseAuth.getInstance(firebaseApp).verifyIdToken(idToken);
+            FirebaseToken decoded = FirebaseAuth.getInstance(firebaseApp).verifyIdToken(idToken, true);
             // Optionally set attribute for downstream controllers
             request.setAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE, decoded.getUid());
             filterChain.doFilter(request, response);
         } catch (FirebaseAuthException fae) {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(HttpConstants.JSON_CONTENT_TYPE);
-            String code = "INVALID_TOKEN";
-            String text = "Invalid or expired token";
+            String code = ErrorCodeConstants.INVALID_TOKEN;
+            String text = ErrorMessageConstants.INVALID_OR_EXPIRED_TOKEN;
             if (fae.getAuthErrorCode() != null) {
                 text = fae.getMessage();
             }

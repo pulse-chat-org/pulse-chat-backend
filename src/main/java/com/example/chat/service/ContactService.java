@@ -1,5 +1,7 @@
 package com.example.chat.service;
 
+import com.example.chat.constants.DomainConstants;
+import com.example.chat.constants.ErrorMessageConstants;
 import com.example.chat.dto.ContactCreateRequest;
 import com.example.chat.dto.ContactResponse;
 import com.example.chat.dto.ContactUpdateRequest;
@@ -34,7 +36,8 @@ public class ContactService {
         }
 
         User owner = userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        ErrorMessageConstants.USER_NOT_FOUND));
 
         List<ContactResponse> responses = new ArrayList<>();
         
@@ -76,7 +79,8 @@ public class ContactService {
     @Transactional(readOnly = true)
     public List<ContactResponse> getContacts(String firebaseUid) {
         User currentUser = userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        ErrorMessageConstants.USER_NOT_FOUND));
         return contactRepository.findByOwnerOrContactUserOrderByCreatedAtDesc(currentUser, currentUser)
                 .stream()
                 .map(contact -> toResponse(contact, currentUser))
@@ -86,9 +90,11 @@ public class ContactService {
     @Transactional(readOnly = true)
     public ContactResponse getContact(String firebaseUid, UUID contactId) {
         User currentUser = userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        ErrorMessageConstants.USER_NOT_FOUND));
         Contact contact = contactRepository.findAccessibleById(contactId, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contact not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONTACT_NOT_FOUND));
         return toResponse(contact, currentUser);
     }
 
@@ -99,9 +105,11 @@ public class ContactService {
         }
 
         User currentUser = userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        ErrorMessageConstants.USER_NOT_FOUND));
         Contact contact = contactRepository.findAccessibleById(contactId, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contact not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONTACT_NOT_FOUND));
 
         contact.setAlias(request.alias());
         return toResponse(contactRepository.save(contact), currentUser);
@@ -110,9 +118,11 @@ public class ContactService {
     @Transactional
     public void deleteContact(String firebaseUid, UUID contactId) {
         User currentUser = userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        ErrorMessageConstants.USER_NOT_FOUND));
         Contact contact = contactRepository.findAccessibleById(contactId, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contact not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONTACT_NOT_FOUND));
         contactRepository.delete(contact);
     }
 
@@ -131,6 +141,7 @@ public class ContactService {
                 target.getEmail(),
                 target.getFirstName(),
                 target.getLastName(),
+                userService.createAvatarUrl(target),
                 contact.getAlias(),
                 contact.getCreatedAt(),
                 contact.getUpdatedAt()
@@ -141,7 +152,7 @@ public class ContactService {
         String first = firstUserId.toString();
         String second = secondUserId.toString();
         return first.compareTo(second) < 0
-                ? first + ":" + second
-                : second + ":" + first;
+                ? first + DomainConstants.DIRECT_KEY_SEPARATOR + second
+                : second + DomainConstants.DIRECT_KEY_SEPARATOR + first;
     }
 }

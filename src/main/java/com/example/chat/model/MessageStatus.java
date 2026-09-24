@@ -1,7 +1,7 @@
 package com.example.chat.model;
 
 public enum MessageStatus {
-    ACTIVE,
+    CREATED,
     EDITED,
     DELETED
 }

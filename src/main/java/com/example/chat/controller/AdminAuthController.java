@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.chat.constants.ApiPathConstants;
+import com.example.chat.constants.AuthFieldConstants;
 import com.example.chat.constants.EnvironmentConstants;
+import com.example.chat.constants.ErrorCodeConstants;
+import com.example.chat.constants.ErrorMessageConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.constants.HttpConstants;
 import com.example.chat.constants.ResponseFieldConstants;
@@ -31,7 +33,7 @@ import com.google.firebase.auth.UserRecord.CreateRequest;
 import io.github.cdimascio.dotenv.Dotenv;
 
 @RestController
-@RequestMapping(ApiPathConstants.ADMIN_AUTH)
+@RequestMapping("/api/admin/auth")
 public class AdminAuthController {
 
     private final UserService userService;
@@ -47,29 +49,37 @@ public class AdminAuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
-        String password = body.get("password");
-        String username = body.get("username");
-        String firstName = body.get("firstName");
-        String lastName = body.get("lastName");
+        String email = body.get(AuthFieldConstants.EMAIL);
+        String password = body.get(AuthFieldConstants.PASSWORD);
+        String username = body.get(AuthFieldConstants.USERNAME);
+        String firstName = body.get(AuthFieldConstants.FIRST_NAME);
+        String lastName = body.get(AuthFieldConstants.LAST_NAME);
 
         if (email == null || password == null || username == null || firstName == null || lastName == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("BAD_REQUEST", "email, password, username, firstName, and lastName are required"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err(
+                    ErrorCodeConstants.BAD_REQUEST,
+                    "email, password, username, firstName, and lastName are required"));
         }
 
         if (email.isBlank() || password.isBlank() || username.isBlank() || firstName.isBlank() || lastName.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("BAD_REQUEST", "All fields are required and cannot be blank"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err(
+                    ErrorCodeConstants.BAD_REQUEST,
+                    "All fields are required and cannot be blank"));
         }
 
         try {
             // Check if email already exists in our DB
             if (userService.findByEmail(email).isPresent()) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(err("EMAIL_EXISTS", "This email account already exists"));
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(err(
+                        ErrorCodeConstants.EMAIL_EXISTS,
+                        "This email account already exists"));
             }
 
             // Check if username already exists in our DB
             if (userService.findByUsername(username).isPresent()) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(err("USERNAME_EXISTS", "This username is already taken"));
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(err(
+                        ErrorCodeConstants.USERNAME_EXISTS,
+                        "This username is already taken"));
             }
 
             CreateRequest createReq = new CreateRequest()
@@ -84,7 +94,9 @@ public class AdminAuthController {
                 try {
                     record = FirebaseAuth.getInstance().getUserByEmail(email);
                     // user exists in Firebase but not in our DB — return EMAIL_EXISTS for idempotency
-                    return ResponseEntity.status(HttpStatus.CONFLICT).body(err("EMAIL_EXISTS", "This email account already exists"));
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(err(
+                            ErrorCodeConstants.EMAIL_EXISTS,
+                            "This email account already exists"));
                 } catch (FirebaseAuthException e2) {
                     // rethrow original exception if we can't recover
                     throw fae;
@@ -113,9 +125,9 @@ public class AdminAuthController {
                 try {
                     String url = FirebaseConstants.PASSWORD_SIGN_IN_URL + apiKey;
                     Map<String, Object> payload = Map.of(
-                        "email", email,
-                        "password", password,
-                        "returnSecureToken", true
+                        AuthFieldConstants.EMAIL, email,
+                        AuthFieldConstants.PASSWORD, password,
+                        AuthFieldConstants.RETURN_SECURE_TOKEN, true
                     );
 
                     String requestBody = mapper.writeValueAsString(payload);
@@ -130,10 +142,16 @@ public class AdminAuthController {
                     HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
                     if (resp.statusCode() == HttpConstants.OK_STATUS) {
                         Map<String, Object> respJson = mapper.readValue(resp.body(), Map.class);
-                        String idToken = (String) respJson.get("idToken");
-                        String refreshToken = (String) respJson.get("refreshToken");
-                        String expiresIn = respJson.get("expiresIn") != null ? respJson.get("expiresIn").toString() : null;
-                        return ResponseEntity.ok(Map.of("idToken", idToken, "refreshToken", refreshToken, "expiresIn", expiresIn, "user", user));
+                        String idToken = (String) respJson.get(AuthFieldConstants.ID_TOKEN);
+                        String refreshToken = (String) respJson.get(AuthFieldConstants.REFRESH_TOKEN);
+                        String expiresIn = respJson.get(AuthFieldConstants.EXPIRES_IN) != null
+                                ? respJson.get(AuthFieldConstants.EXPIRES_IN).toString()
+                                : null;
+                        return ResponseEntity.ok(Map.of(
+                                AuthFieldConstants.ID_TOKEN, idToken,
+                                AuthFieldConstants.REFRESH_TOKEN, refreshToken,
+                                AuthFieldConstants.EXPIRES_IN, expiresIn,
+                                AuthFieldConstants.USER, user));
                     }
                 } catch (Exception ignore) {
                     // fallback to returning customToken below
@@ -141,25 +159,33 @@ public class AdminAuthController {
             }
 
             // fallback: return custom token if sign-in via REST failed or API key missing
-            return ResponseEntity.ok(Map.of("customToken", customToken, "user", user));
+            return ResponseEntity.ok(Map.of(
+                    AuthFieldConstants.CUSTOM_TOKEN, customToken,
+                    AuthFieldConstants.USER, user));
         } catch (FirebaseAuthException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("FIREBASE_ERROR", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(err(ErrorCodeConstants.FIREBASE_ERROR, e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(err(ErrorCodeConstants.SERVER_ERROR, e.getMessage()));
         }
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
-        String username = body.get("username");
-        String password = body.get("password");
+        String username = body.get(AuthFieldConstants.USERNAME);
+        String password = body.get(AuthFieldConstants.PASSWORD);
 
         if (username == null || password == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("BAD_REQUEST", "username and password are required"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err(
+                    ErrorCodeConstants.BAD_REQUEST,
+                    "username and password are required"));
         }
 
         if (username.isBlank() || password.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("BAD_REQUEST", "username and password cannot be blank"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err(
+                    ErrorCodeConstants.BAD_REQUEST,
+                    "username and password cannot be blank"));
         }
 
         // Find user by username to get email for Firebase authentication
@@ -167,7 +193,9 @@ public class AdminAuthController {
                 .orElse(null);
         
         if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err("INVALID_CREDENTIALS", "Invalid username or password"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err(
+                    ErrorCodeConstants.INVALID_CREDENTIALS,
+                    ErrorMessageConstants.INVALID_CREDENTIALS));
         }
 
         String email = user.getEmail();
@@ -183,15 +211,17 @@ public class AdminAuthController {
         }
 
         if (apiKey == null || apiKey.isBlank()) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", "FIREBASE_WEB_API_KEY not configured on server"));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
+                    ErrorCodeConstants.SERVER_ERROR,
+                    ErrorMessageConstants.FIREBASE_API_KEY_NOT_CONFIGURED));
         }
 
         try {
             String url = FirebaseConstants.PASSWORD_SIGN_IN_URL + apiKey;
             Map<String, Object> payload = Map.of(
-                "email", email,
-                "password", password,
-                "returnSecureToken", true
+                AuthFieldConstants.EMAIL, email,
+                AuthFieldConstants.PASSWORD, password,
+                AuthFieldConstants.RETURN_SECURE_TOKEN, true
             );
 
             String requestBody = mapper.writeValueAsString(payload);
@@ -212,35 +242,41 @@ public class AdminAuthController {
                 String msg = "Invalid credentials";
                 try {
                     Map<String, Object> jb = mapper.readValue(respBody, Map.class);
-                    if (jb.containsKey("error")) msg = jb.get("error").toString();
-                    else if (jb.containsKey("error_description")) msg = jb.get("error_description").toString();
+                    if (jb.containsKey(AuthFieldConstants.ERROR)) {
+                        msg = jb.get(AuthFieldConstants.ERROR).toString();
+                    } else if (jb.containsKey(AuthFieldConstants.ERROR_DESCRIPTION)) {
+                        msg = jb.get(AuthFieldConstants.ERROR_DESCRIPTION).toString();
+                    }
                 } catch (Exception ignore) {
                     msg = respBody;
                 }
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err("INVALID_CREDENTIALS", msg));
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(err(ErrorCodeConstants.INVALID_CREDENTIALS, msg));
             }
 
             Map<String, Object> respJson = mapper.readValue(resp.body(), Map.class);
-            String idToken = (String) respJson.get("idToken");
-            String refreshToken = (String) respJson.get("refreshToken");
-            String localId = (String) respJson.get("localId");
-            Object expiresInObj = respJson.get("expiresIn");
+            String idToken = (String) respJson.get(AuthFieldConstants.ID_TOKEN);
+            String refreshToken = (String) respJson.get(AuthFieldConstants.REFRESH_TOKEN);
+            String localId = (String) respJson.get(AuthFieldConstants.LOCAL_ID);
+            Object expiresInObj = respJson.get(AuthFieldConstants.EXPIRES_IN);
             String expiresIn = expiresInObj != null ? expiresInObj.toString() : null;
 
             return ResponseEntity.ok(Map.of(
-                "idToken", idToken,
-                "refreshToken", refreshToken,
-                "expiresIn", expiresIn,
-                "user", user
+                AuthFieldConstants.ID_TOKEN, idToken,
+                AuthFieldConstants.REFRESH_TOKEN, refreshToken,
+                AuthFieldConstants.EXPIRES_IN, expiresIn,
+                AuthFieldConstants.USER, user
             ));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", "Login error: " + e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
+                    ErrorCodeConstants.SERVER_ERROR,
+                    "Login error: " + e.getMessage()));
         }
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
-        String refreshToken = body.get("refreshToken");
+        String refreshToken = body.get(AuthFieldConstants.REFRESH_TOKEN);
         if (refreshToken == null || refreshToken.isBlank()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("NO_REFRESH_TOKEN", "Missing refreshToken"));
         }
@@ -276,19 +312,22 @@ public class AdminAuthController {
                 String msg = "Failed to refresh token";
                 try {
                     Map<String, Object> jb = mapper.readValue(respBody, Map.class);
-                    if (jb.containsKey("error")) msg = jb.get("error").toString();
+                    if (jb.containsKey(AuthFieldConstants.ERROR)) {
+                        msg = jb.get(AuthFieldConstants.ERROR).toString();
+                    }
                 } catch (Exception ignore) {
                     msg = respBody;
                 }
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err("REFRESH_FAILED", msg));
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(err(ErrorCodeConstants.REFRESH_FAILED, msg));
             }
 
             Map<String, Object> tokenResp = mapper.readValue(resp.body(), Map.class);
-            String idToken = (String) tokenResp.get("id_token");
-            String newRefreshToken = (String) tokenResp.get("refresh_token");
-            Object expiresInObj = tokenResp.get("expires_in");
+            String idToken = (String) tokenResp.get(AuthFieldConstants.SNAKE_CASE_ID_TOKEN);
+            String newRefreshToken = (String) tokenResp.get(AuthFieldConstants.SNAKE_CASE_REFRESH_TOKEN);
+            Object expiresInObj = tokenResp.get(AuthFieldConstants.SNAKE_CASE_EXPIRES_IN);
             String expiresIn = expiresInObj != null ? expiresInObj.toString() : null;
-            String uid = (String) tokenResp.get("user_id");
+            String uid = (String) tokenResp.get(AuthFieldConstants.SNAKE_CASE_USER_ID);
 
             User user = null;
             if (uid != null) {
@@ -297,20 +336,24 @@ public class AdminAuthController {
             }
 
             return ResponseEntity.ok(Map.of(
-                "idToken", idToken,
-                "refreshToken", newRefreshToken,
-                "expiresIn", expiresIn,
-                "user", user
+                AuthFieldConstants.ID_TOKEN, idToken,
+                AuthFieldConstants.REFRESH_TOKEN, newRefreshToken,
+                AuthFieldConstants.EXPIRES_IN, expiresIn,
+                AuthFieldConstants.USER, user
             ));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", "Refresh error: " + e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
+                    ErrorCodeConstants.SERVER_ERROR,
+                    "Refresh error: " + e.getMessage()));
         }
     }
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout(@RequestHeader(value = HttpConstants.AUTHORIZATION_HEADER, required = false) String authHeader, @RequestBody(required = false) Map<String, String> body) {
         // Allow logout by providing either a valid idToken in Authorization header or a refreshToken in body.
-        String refreshToken = body != null ? body.get("refreshToken") : null;
+        String refreshToken = body != null
+                ? body.get(AuthFieldConstants.REFRESH_TOKEN)
+                : null;
 
         // If authHeader present, try to decode idToken to get uid and revoke refresh tokens.
         if (authHeader != null && authHeader.startsWith(HttpConstants.BEARER_PREFIX)) {
@@ -321,9 +364,13 @@ public class AdminAuthController {
                 FirebaseAuth.getInstance().revokeRefreshTokens(uid);
                 return ResponseEntity.ok(Map.of(ResponseFieldConstants.OK, true));
             } catch (FirebaseAuthException fae) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err("INVALID_TOKEN", "Invalid idToken provided"));
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(err(
+                        ErrorCodeConstants.INVALID_TOKEN,
+                        "Invalid idToken provided"));
             } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", "Logout error: " + e.getMessage()));
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
+                        ErrorCodeConstants.SERVER_ERROR,
+                        "Logout error: " + e.getMessage()));
             }
         }
 
@@ -359,17 +406,21 @@ public class AdminAuthController {
                 }
 
                 Map<String, Object> tokenResp = mapper.readValue(resp.body(), Map.class);
-                String uid = (String) tokenResp.get("user_id");
+                String uid = (String) tokenResp.get(AuthFieldConstants.SNAKE_CASE_USER_ID);
                 if (uid != null) {
                     FirebaseAuth.getInstance().revokeRefreshTokens(uid);
                     return ResponseEntity.ok(Map.of(ResponseFieldConstants.OK, true));
                 }
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("INVALID_REFRESH_TOKEN", "Could not resolve user for refresh token"));
             } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("SERVER_ERROR", "Logout error: " + e.getMessage()));
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
+                        ErrorCodeConstants.SERVER_ERROR,
+                        "Logout error: " + e.getMessage()));
             }
         }
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("NO_TOKEN", "No idToken or refreshToken provided"));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err(
+                ErrorCodeConstants.NO_TOKEN,
+                "No idToken or refreshToken provided"));
     }
 }

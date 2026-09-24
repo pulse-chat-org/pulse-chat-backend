@@ -1,5 +1,6 @@
 package com.example.chat.service;
 
+import com.example.chat.constants.ErrorMessageConstants;
 import com.example.chat.dto.DeviceRegisterRequest;
 import com.example.chat.dto.DeviceResponse;
 import com.example.chat.model.Device;
@@ -56,7 +57,8 @@ public class DeviceService {
     public void unregister(String firebaseUid, UUID deviceId) {
         User currentUser = requireUser(firebaseUid);
         Device device = deviceRepository.findByIdAndUserId(deviceId, currentUser.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Device not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.DEVICE_NOT_FOUND));
         device.setFcmToken(null);
         device.setEnabled(false);
         device.setLastSeenAt(LocalDateTime.now());
@@ -65,7 +67,8 @@ public class DeviceService {
 
     private User requireUser(String firebaseUid) {
         return userService.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.USER_NOT_FOUND));
     }
 
     private String normalizeOptional(String value) {

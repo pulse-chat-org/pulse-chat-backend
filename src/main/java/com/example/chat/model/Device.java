@@ -1,11 +1,17 @@
 package com.example.chat.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "devices")
+@Table(
+        name = "devices",
+        indexes = @Index(name = "idx_devices_user_enabled", columnList = "user_id, enabled")
+)
 public class Device {
 
     @Id
@@ -14,6 +20,7 @@ public class Device {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private User user;
 
     @Column(name = "device_id", nullable = false, unique = true, length = 255)
@@ -32,6 +39,7 @@ public class Device {
     private String platform;
 
     @Column(nullable = false)
+    @ColumnDefault("true")
     private boolean enabled = true;
 
     @Column(name = "token_updated_at")
@@ -41,9 +49,11 @@ public class Device {
     private LocalDateTime lastSeenAt;
 
     @Column(name = "last_login_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime lastLoginAt;
 
     @Column(name = "created_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
     public Device() {

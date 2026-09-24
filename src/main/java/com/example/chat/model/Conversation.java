@@ -1,6 +1,10 @@
 package com.example.chat.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Check;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -8,7 +12,12 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "conversations",
-        uniqueConstraints = @UniqueConstraint(name = "uk_conversations_direct_key", columnNames = "direct_key")
+        uniqueConstraints = @UniqueConstraint(name = "uk_conversations_direct_key", columnNames = "direct_key"),
+        indexes = @Index(name = "idx_conversations_last_message", columnList = "last_message_at DESC, id DESC")
+)
+@Check(
+        name = "ck_conversations_direct_key",
+        constraints = "(type = 'DIRECT' AND direct_key IS NOT NULL) OR (type = 'GROUP' AND direct_key IS NULL)"
 )
 public class Conversation {
 
@@ -32,15 +41,18 @@ public class Conversation {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "last_message_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private Message lastMessage;
 
     @Column(name = "last_message_at")
     private LocalDateTime lastMessageAt;
 
     @Column(name = "created_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private LocalDateTime updatedAt;
 
     public Conversation() {

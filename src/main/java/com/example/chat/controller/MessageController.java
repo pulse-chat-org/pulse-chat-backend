@@ -1,8 +1,8 @@
 package com.example.chat.controller;
 
-import com.example.chat.constants.ApiPathConstants;
 import com.example.chat.constants.FirebaseConstants;
 import com.example.chat.dto.MessageResponse;
+import com.example.chat.dto.MessageDeliveredRequest;
 import com.example.chat.dto.MessageUpdateRequest;
 import com.example.chat.service.MessageService;
 import jakarta.validation.Valid;
@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping(ApiPathConstants.MESSAGES)
+@RequestMapping("/api/messages")
 public class MessageController {
 
     private final MessageService messageService;
@@ -31,11 +31,20 @@ public class MessageController {
     }
 
     @DeleteMapping("/{messageId}")
-    public ResponseEntity<Void> delete(
+    public ResponseEntity<MessageResponse> delete(
             @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
             @PathVariable UUID messageId
     ) {
-        messageService.delete(firebaseUid, messageId);
+        return ResponseEntity.ok(messageService.delete(firebaseUid, messageId));
+    }
+
+    @PostMapping("/{messageId}/delivered")
+    public ResponseEntity<Void> markDelivered(
+            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
+            @PathVariable UUID messageId,
+            @Valid @RequestBody MessageDeliveredRequest request
+    ) {
+        messageService.markDelivered(firebaseUid, messageId, request.version());
         return ResponseEntity.noContent().build();
     }
 }

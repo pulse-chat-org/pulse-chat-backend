@@ -4,7 +4,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.example.chat.constants.ApiPathConstants;
+import com.example.chat.constants.OpenApiConstants;
 import com.example.chat.security.FirebaseAuthFilter;
 
 import io.swagger.v3.oas.models.Components;
@@ -18,25 +18,26 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI customOpenAPI() {
-        final String securitySchemeName = "bearerAuth";
         return new OpenAPI()
                 .components(new Components()
-                        .addSecuritySchemes(securitySchemeName,
+                        .addSecuritySchemes(OpenApiConstants.SECURITY_SCHEME_NAME,
                                 new SecurityScheme()
                                         .type(SecurityScheme.Type.HTTP)
-                                        .scheme("bearer")
-                                        .bearerFormat("JWT")
+                                        .scheme(OpenApiConstants.SECURITY_SCHEME)
+                                        .bearerFormat(OpenApiConstants.BEARER_FORMAT)
                         ))
-                .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
-                .info(new Info().title("Pulse Chat Backend API").version("v1"));
+                .addSecurityItem(new SecurityRequirement().addList(OpenApiConstants.SECURITY_SCHEME_NAME))
+                .info(new Info()
+                        .title(OpenApiConstants.TITLE)
+                        .version(OpenApiConstants.VERSION));
     }
 
         @Bean
         public FilterRegistrationBean<FirebaseAuthFilter> firebaseAuthFilterRegistration(FirebaseAuthFilter filter) {
                 FilterRegistrationBean<FirebaseAuthFilter> reg = new FilterRegistrationBean<>();
                 reg.setFilter(filter);
-                reg.addUrlPatterns(ApiPathConstants.API_ROOT_PATTERN);
-                reg.setOrder(1);
+                reg.addUrlPatterns("/api/*");
+                reg.setOrder(OpenApiConstants.FILTER_ORDER);
                 return reg;
         }
 }

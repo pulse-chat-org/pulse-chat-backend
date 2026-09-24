@@ -1,5 +1,7 @@
 package com.example.chat.service;
 
+import com.example.chat.constants.ErrorMessageConstants;
+import com.example.chat.constants.MessageConstants;
 import com.example.chat.dto.MessageCreateRequest;
 import com.example.chat.dto.MessagePageResponse;
 import com.example.chat.dto.MessageResponse;
@@ -15,43 +17,47 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class MessageService {
 
-    private static final int DEFAULT_PAGE_SIZE = 30;
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final String MESSAGE_CREATED_EVENT = "MESSAGE_CREATED";
-
     private final ConversationService conversationService;
     private final ConversationRepository conversationRepository;
     private final ConversationParticipantRepository participantRepository;
     private final MessageRepository messageRepository;
-    private final NotificationOutboxRepository outboxRepository;
+    private final MessageReceiptService receiptService;
+    private final MessageEventService eventService;
+    private final MessageResponseMapper responseMapper;
 
     public MessageService(
             ConversationService conversationService,
             ConversationRepository conversationRepository,
             ConversationParticipantRepository participantRepository,
             MessageRepository messageRepository,
-            NotificationOutboxRepository outboxRepository
+            MessageReceiptService receiptService,
+            MessageEventService eventService,
+            MessageResponseMapper responseMapper
     ) {
         this.conversationService = conversationService;
         this.conversationRepository = conversationRepository;
         this.participantRepository = participantRepository;
         this.messageRepository = messageRepository;
-        this.outboxRepository = outboxRepository;
+        this.receiptService = receiptService;
+        this.eventService = eventService;
+        this.responseMapper = responseMapper;
     }
 
     @Transactional(readOnly = true)
     public MessagePageResponse getMessages(String firebaseUid, UUID conversationId, UUID cursor, int requestedSize) {
         User currentUser = conversationService.requireParticipant(firebaseUid, conversationId);
-        int size = requestedSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(requestedSize, MAX_PAGE_SIZE);
+        int size = requestedSize <= 0
+                ? MessageConstants.DEFAULT_PAGE_SIZE
+                : Math.min(requestedSize, MessageConstants.MAX_PAGE_SIZE);
         Message cursorMessage = cursor == null ? null : messageRepository.findById(cursor)
                 .filter(message -> message.getConversation().getId().equals(conversationId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid message cursor"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        ErrorMessageConstants.INVALID_MESSAGE_CURSOR));
         PageRequest pageRequest = PageRequest.of(0, size);
         Page<Message> page = cursorMessage == null
                 ? messageRepository.findByConversationIdOrderByCreatedAtDescIdDesc(conversationId, pageRequest)
@@ -62,7 +68,7 @@ public class MessageService {
                         pageRequest
                 );
         List<MessageResponse> items = page.getContent().stream()
-                .map(message -> toResponse(message, currentUser))
+                .map(message -> responseMapper.toResponse(message, currentUser))
                 .toList();
         UUID nextCursor = page.hasNext() && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
         return new MessagePageResponse(items, nextCursor, page.hasNext());
@@ -74,9 +80,10 @@ public class MessageService {
         return messageRepository.findBySenderIdAndClientMessageId(sender.getId(), request.clientMessageId())
                 .map(message -> {
                     if (!message.getConversation().getId().equals(conversationId)) {
-                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Client message ID is already in use");
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                ErrorMessageConstants.CLIENT_MESSAGE_ID_IN_USE);
                     }
-                    return toResponse(message, sender);
+                    return responseMapper.toResponse(message, sender);
                 })
                 .orElseGet(() -> createMessage(conversationId, request, sender));
     }
@@ -85,32 +92,57 @@ public class MessageService {
     public MessageResponse update(String firebaseUid, UUID messageId, MessageUpdateRequest request) {
         Message message = requireOwnedMessage(firebaseUid, messageId);
         if (message.getStatus() == MessageStatus.DELETED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Deleted message cannot be edited");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    ErrorMessageConstants.DELETED_MESSAGE_EDIT);
         }
+        int previousVersion = message.getVersion();
         message.setContent(request.content().trim());
         message.setStatus(MessageStatus.EDITED);
+        message.setVersion(previousVersion + 1);
         message.setEditedAt(LocalDateTime.now());
-        return toResponse(messageRepository.save(message), message.getSender());
+        Message saved = messageRepository.save(message);
+        receiptService.carryForwardTransferStatus(
+                saved.getId(),
+                previousVersion,
+                saved.getVersion()
+        );
+        eventService.publishToOtherParticipants(MessageConstants.UPDATED_EVENT, saved, saved.getSender());
+        return responseMapper.toResponse(saved, saved.getSender());
     }
 
     @Transactional
-    public void delete(String firebaseUid, UUID messageId) {
+    public MessageResponse delete(String firebaseUid, UUID messageId) {
         Message message = requireOwnedMessage(firebaseUid, messageId);
+        if (message.getStatus() == MessageStatus.DELETED) {
+            return responseMapper.toResponse(message, message.getSender());
+        }
+        int previousVersion = message.getVersion();
         message.setContent(null);
         message.setStatus(MessageStatus.DELETED);
+        message.setVersion(previousVersion + 1);
         message.setDeletedAt(LocalDateTime.now());
-        messageRepository.save(message);
+        Message saved = messageRepository.save(message);
+        receiptService.carryForwardTransferStatus(
+                saved.getId(),
+                previousVersion,
+                saved.getVersion()
+        );
+        eventService.publishToOtherParticipants(MessageConstants.DELETED_EVENT, saved, saved.getSender());
+        return responseMapper.toResponse(saved, saved.getSender());
     }
 
     @Transactional
-    public void markRead(String firebaseUid, UUID conversationId, UUID messageId) {
+    public void markRead(String firebaseUid, UUID conversationId, UUID messageId, int version) {
         User currentUser = conversationService.requireParticipant(firebaseUid, conversationId);
         Message message = messageRepository.findById(messageId)
                 .filter(candidate -> candidate.getConversation().getId().equals(conversationId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message does not belong to conversation"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        ErrorMessageConstants.MESSAGE_CONVERSATION_MISMATCH));
+        receiptService.markRead(firebaseUid, conversationId, messageId, version);
         ConversationParticipant participant = participantRepository
                 .findByConversationIdAndUserId(conversationId, currentUser.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONVERSATION_NOT_FOUND));
         if (participant.getLastReadAt() == null || participant.getLastReadAt().isBefore(message.getCreatedAt())) {
             participant.setLastReadMessage(message);
             participant.setLastReadAt(message.getCreatedAt());
@@ -120,7 +152,8 @@ public class MessageService {
 
     private MessageResponse createMessage(UUID conversationId, MessageCreateRequest request, User sender) {
         Conversation conversation = conversationRepository.findById(conversationId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONVERSATION_NOT_FOUND));
         Message message = new Message();
         message.setConversation(conversation);
         message.setSender(sender);
@@ -130,10 +163,12 @@ public class MessageService {
         if (request.replyToMessageId() != null) {
             Message reply = messageRepository.findById(request.replyToMessageId())
                     .filter(candidate -> candidate.getConversation().getId().equals(conversationId))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reply message not found"));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            ErrorMessageConstants.REPLY_MESSAGE_NOT_FOUND));
             message.setReplyToMessage(reply);
         }
         Message saved = messageRepository.save(message);
+        receiptService.createReceipts(saved, sender);
         participantRepository.findByConversationIdAndUserId(conversationId, sender.getId())
                 .ifPresent(participant -> {
                     participant.setLastReadMessage(saved);
@@ -143,53 +178,23 @@ public class MessageService {
         conversation.setLastMessage(saved);
         conversation.setLastMessageAt(saved.getCreatedAt());
         conversationRepository.save(conversation);
-        createOutboxEvents(saved, sender);
-        return toResponse(saved, sender);
-    }
-
-    private void createOutboxEvents(Message message, User sender) {
-        participantRepository.findByConversationId(message.getConversation().getId()).stream()
-                .map(ConversationParticipant::getUser)
-                .filter(recipient -> !recipient.getId().equals(sender.getId()))
-                .forEach(recipient -> {
-                    NotificationOutbox event = new NotificationOutbox();
-                    event.setEventType(MESSAGE_CREATED_EVENT);
-                    event.setAggregateId(message.getId());
-                    event.setRecipient(recipient);
-                    event.setPayload(Map.of(
-                            "messageId", message.getId().toString(),
-                            "conversationId", message.getConversation().getId().toString(),
-                            "senderId", sender.getId().toString(),
-                            "messageType", message.getMessageType().name()
-                    ));
-                    outboxRepository.save(event);
-                });
+        eventService.publishToOtherParticipants(MessageConstants.CREATED_EVENT, saved, sender);
+        return responseMapper.toResponse(saved, sender);
     }
 
     private Message requireOwnedMessage(String firebaseUid, UUID messageId) {
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.MESSAGE_NOT_FOUND));
         User currentUser = conversationService.requireParticipant(firebaseUid, message.getConversation().getId());
         if (!message.getSender().getId().equals(currentUser.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the sender can change this message");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    ErrorMessageConstants.MESSAGE_OWNER_REQUIRED);
         }
         return message;
     }
 
-    static MessageResponse toResponse(Message message, User currentUser) {
-        return new MessageResponse(
-                message.getId(),
-                message.getConversation().getId(),
-                message.getSender().getId(),
-                message.getReplyToMessage() == null ? null : message.getReplyToMessage().getId(),
-                message.getClientMessageId(),
-                message.getMessageType(),
-                message.getStatus() == MessageStatus.DELETED ? null : message.getContent(),
-                message.getStatus(),
-                message.getCreatedAt(),
-                message.getEditedAt(),
-                message.getDeletedAt(),
-                message.getSender().getId().equals(currentUser.getId())
-        );
+    public boolean markDelivered(String firebaseUid, UUID messageId, int version) {
+        return receiptService.markDelivered(firebaseUid, messageId, version);
     }
 }

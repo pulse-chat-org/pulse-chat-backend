@@ -10,6 +10,7 @@ public record ContactResponse(
         String email,
         String firstName,
         String lastName,
+        String avatarUrl,
         String alias,
         LocalDateTime createdAt,
         LocalDateTime updatedAt

@@ -4,6 +4,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# macOS
+.DS_Store
+
 ### STS ###
 .apt_generated
 .classpath
@@ -32,8 +35,28 @@ build/
 ### VS Code ###
 .vscode/
 
-# Ignore local service account and env
-src/main/resources/service-account.json
-src/main/resources/.env
+# Environment
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Firebase Admin / APNs
+**/service-account*.json
+*.p8
+
+# Signing credentials
+*.jks
+*.keystore
+!android/app/debug.keystore
+
+# Firebase client configuration
+**/google-services.json
+**/GoogleService-Info.plist
+
+# AI tool generated
 graphify-out/*
 **/*.md
+
+# macOS
+.DS_Store
