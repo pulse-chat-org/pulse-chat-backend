@@ -4,6 +4,7 @@ import com.example.chat.dto.MessageTransferSummary;
 import com.example.chat.dto.MessageResponse;
 import com.example.chat.model.Message;
 import com.example.chat.model.MessageStatus;
+import com.example.chat.model.MessageTransferStatus;
 import com.example.chat.model.User;
 import org.springframework.stereotype.Component;
 
@@ -21,8 +22,11 @@ public class MessageResponseMapper {
         MessageTransferSummary transfer = sentByCurrentUser
                 ? receiptService.getSummary(message)
                 : null;
+        MessageTransferStatus recipientTransferStatus = sentByCurrentUser
+                ? null
+                : receiptService.getRecipientStatus(message, currentUser);
 
-        return toResponse(message, sentByCurrentUser, transfer);
+        return toResponse(message, sentByCurrentUser, transfer, recipientTransferStatus);
     }
 
     public MessageResponse toResponse(
@@ -31,13 +35,29 @@ public class MessageResponseMapper {
             MessageTransferSummary transfer
     ) {
         boolean sentByCurrentUser = message.getSender().getId().equals(currentUser.getId());
-        return toResponse(message, sentByCurrentUser, sentByCurrentUser ? transfer : null);
+        return toResponse(message, sentByCurrentUser, sentByCurrentUser ? transfer : null, null);
+    }
+
+    public MessageResponse toResponse(
+            Message message,
+            User currentUser,
+            MessageTransferSummary transfer,
+            MessageTransferStatus recipientTransferStatus
+    ) {
+        boolean sentByCurrentUser = message.getSender().getId().equals(currentUser.getId());
+        return toResponse(
+                message,
+                sentByCurrentUser,
+                sentByCurrentUser ? transfer : null,
+                sentByCurrentUser ? null : recipientTransferStatus
+        );
     }
 
     private MessageResponse toResponse(
             Message message,
             boolean sentByCurrentUser,
-            MessageTransferSummary transfer
+            MessageTransferSummary transfer,
+            MessageTransferStatus recipientTransferStatus
     ) {
         return new MessageResponse(
                 message.getId(),
@@ -50,6 +70,7 @@ public class MessageResponseMapper {
                 message.getStatus(),
                 message.getVersion(),
                 transfer,
+                recipientTransferStatus,
                 message.getCreatedAt(),
                 message.getEditedAt(),
                 message.getDeletedAt(),

@@ -116,7 +116,7 @@ public class MessageEventService {
             String content,
             Map<String, Object> payload
     ) {
-        if (!MessageConstants.CREATED_EVENT.equals(eventType)
+        if (!supportsNotificationContent(eventType)
                 || payload.containsKey(MessageConstants.EVENT_CONTENT)) {
             return;
         }
@@ -156,5 +156,10 @@ public class MessageEventService {
                 .collect(Collectors.joining(" "));
 
         return fullName.isBlank() ? user.getUsername() : fullName;
+    }
+
+    private boolean supportsNotificationContent(String eventType) {
+        return MessageConstants.CREATED_EVENT.equals(eventType)
+                || MessageConstants.UPDATED_EVENT.equals(eventType);
     }
 }

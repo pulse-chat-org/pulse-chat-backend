@@ -32,6 +32,14 @@ public class ConversationController {
         return ResponseEntity.ok(conversationService.list(firebaseUid));
     }
 
+    @GetMapping("/{conversationId}")
+    public ResponseEntity<ConversationResponse> getById(
+            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
+            @PathVariable UUID conversationId
+    ) {
+        return ResponseEntity.ok(conversationService.getById(firebaseUid, conversationId));
+    }
+
     @PostMapping("/direct/{contactId}")
     public ResponseEntity<ConversationResponse> getOrCreateDirect(
             @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,

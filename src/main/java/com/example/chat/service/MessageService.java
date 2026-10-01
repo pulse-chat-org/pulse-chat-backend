@@ -5,6 +5,7 @@ import com.example.chat.constants.MessageConstants;
 import com.example.chat.dto.MessageCreateRequest;
 import com.example.chat.dto.MessagePageResponse;
 import com.example.chat.dto.MessageResponse;
+import com.example.chat.dto.MessageTransferSummary;
 import com.example.chat.dto.MessageUpdateRequest;
 import com.example.chat.model.*;
 import com.example.chat.repository.*;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -67,8 +69,21 @@ public class MessageService {
                         cursorMessage.getId(),
                         pageRequest
                 );
-        List<MessageResponse> items = page.getContent().stream()
-                .map(message -> responseMapper.toResponse(message, currentUser))
+        List<Message> messages = page.getContent();
+        List<Message> outgoingMessages = messages.stream()
+                .filter(message -> message.getSender().getId().equals(currentUser.getId()))
+                .toList();
+        Map<UUID, MessageTransferSummary> transferSummaries =
+                receiptService.getSummaries(outgoingMessages);
+        Map<UUID, MessageTransferStatus> recipientStatuses =
+                receiptService.getRecipientStatuses(messages, currentUser);
+        List<MessageResponse> items = messages.stream()
+                .map(message -> responseMapper.toResponse(
+                        message,
+                        currentUser,
+                        transferSummaries.get(message.getId()),
+                        recipientStatuses.get(message.getId())
+                ))
                 .toList();
         UUID nextCursor = page.hasNext() && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
         return new MessagePageResponse(items, nextCursor, page.hasNext());
@@ -196,5 +211,9 @@ public class MessageService {
 
     public boolean markDelivered(String firebaseUid, UUID messageId, int version) {
         return receiptService.markDelivered(firebaseUid, messageId, version);
+    }
+
+    public int catchUpDelivered(String firebaseUid) {
+        return receiptService.catchUpDelivered(firebaseUid);
     }
 }

@@ -106,6 +106,15 @@ public class ConversationService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public ConversationResponse getById(String firebaseUid, UUID conversationId) {
+        User currentUser = requireParticipant(firebaseUid, conversationId);
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.CONVERSATION_NOT_FOUND));
+        return toResponse(conversation, currentUser);
+    }
+
     User requireParticipant(String firebaseUid, UUID conversationId) {
         User currentUser = requireUser(firebaseUid);
         participantRepository.findByConversationIdAndUserId(conversationId, currentUser.getId())

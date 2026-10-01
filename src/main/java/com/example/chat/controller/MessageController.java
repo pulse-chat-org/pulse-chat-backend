@@ -47,4 +47,13 @@ public class MessageController {
         messageService.markDelivered(firebaseUid, messageId, request.version());
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/deliveries/catch-up")
+    public ResponseEntity<Void> catchUpDelivered(
+            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE)
+            String firebaseUid
+    ) {
+        messageService.catchUpDelivered(firebaseUid);
+        return ResponseEntity.noContent().build();
+    }
 }

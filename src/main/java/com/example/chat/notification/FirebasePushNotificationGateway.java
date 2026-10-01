@@ -4,9 +4,7 @@ import com.example.chat.constants.DevicePlatformConstants;
 import com.example.chat.constants.MessageConstants;
 import com.example.chat.constants.NotificationConstants;
 import com.google.firebase.messaging.AndroidConfig;
-import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.ApnsConfig;
-import com.google.firebase.messaging.ApnsFcmOptions;
 import com.google.firebase.messaging.Aps;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
@@ -29,7 +27,6 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
         );
         String senderName = notification.data().get(MessageConstants.EVENT_SENDER_NAME);
         String content = notification.data().get(MessageConstants.EVENT_CONTENT);
-        String avatarUrl = notification.data().get(MessageConstants.EVENT_SENDER_AVATAR_URL);
         String notificationTitle = hasText(senderName)
                 ? senderName
                 : NotificationConstants.APP_TITLE;
@@ -42,23 +39,16 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
         String eventType = notification.data().get(NotificationConstants.EVENT_TYPE);
 
         if (MessageConstants.CREATED_EVENT.equals(eventType)) {
-            builder.setNotification(
-                    Notification.builder()
-                            .setTitle(notificationTitle)
-                            .setBody(notificationBody)
-                            .build()
-            );
-
             if (DevicePlatformConstants.ANDROID.equals(notification.platform())) {
-                builder.setAndroidConfig(
-                        createAndroidConfig(conversationId, avatarUrl)
+                builder.setAndroidConfig(createAndroidDataConfig());
+            } else if (DevicePlatformConstants.IOS.equals(notification.platform())) {
+                builder.setNotification(
+                        Notification.builder()
+                                .setTitle(notificationTitle)
+                                .setBody(notificationBody)
+                                .build()
                 );
-            }
-
-            if (DevicePlatformConstants.IOS.equals(notification.platform())) {
-                builder.setApnsConfig(
-                        createIosConfig(conversationId)
-                );
+                builder.setApnsConfig(createIosConfig(conversationId));
             }
         } else if (DevicePlatformConstants.ANDROID.equals(notification.platform())) {
             builder.setAndroidConfig(createAndroidDataConfig());
@@ -81,24 +71,7 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
         }
     }
 
-    private AndroidConfig createAndroidConfig(
-            String conversationId,
-            String avatarUrl
-    ) {
-        AndroidNotification.Builder notificationBuilder =
-                AndroidNotification.builder()
-                        .setTag(conversationId)
-                        .setChannelId(
-                                NotificationConstants.ANDROID_MESSAGE_CHANNEL_ID
-                        )
-                        .setIcon(NotificationConstants.ANDROID_NOTIFICATION_ICON);
 
-        return AndroidConfig.builder()
-                .setPriority(AndroidConfig.Priority.HIGH)
-                .setCollapseKey(conversationId)
-                .setNotification(notificationBuilder.build())
-                .build();
-    }
 
     private ApnsConfig createIosConfig(String conversationId) {
         return ApnsConfig.builder()
@@ -118,6 +91,7 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
                         Aps.builder()
                                 .setThreadId(conversationId)
                                 .setMutableContent(true)
+                                .setContentAvailable(true)
                                 .build()
                 )
                 .build();

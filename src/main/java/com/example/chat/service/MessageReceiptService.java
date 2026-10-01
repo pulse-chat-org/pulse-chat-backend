@@ -10,6 +10,7 @@ import com.example.chat.model.User;
 import com.example.chat.repository.ConversationParticipantRepository;
 import com.example.chat.repository.MessageReceiptRepository;
 import com.example.chat.repository.MessageRepository;
+import com.example.chat.repository.projection.PendingDeliveryFrontier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,13 +76,18 @@ public class MessageReceiptService {
                         ErrorMessageConstants.MESSAGE_RECEIPT_NOT_FOUND
                 ));
 
-        if (receipt.getDeliveredVersion() >= requestedVersion) {
+        int updated = receiptRepository.markDeliveredIfNeeded(
+                messageId,
+                user.getId(),
+                requestedVersion,
+                message.getVersion(),
+                LocalDateTime.now()
+        );
+
+        if (updated == 0) {
             return false;
         }
 
-        receipt.setDeliveredVersion(message.getVersion());
-        receipt.setDeliveredAt(LocalDateTime.now());
-        receiptRepository.save(receipt);
         eventService.publishToSender(MessageConstants.DELIVERED_EVENT, message, user);
         return true;
     }
@@ -161,6 +167,69 @@ public class MessageReceiptService {
         ));
     }
 
+    @Transactional(readOnly = true)
+    public MessageTransferStatus getRecipientStatus(Message message, User user) {
+        return receiptRepository.findByMessageIdAndUserId(message.getId(), user.getId())
+                .map(receipt -> createRecipientStatus(message, receipt))
+                .orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, MessageTransferStatus> getRecipientStatuses(
+            Collection<Message> messages,
+            User user
+    ) {
+        List<Message> incomingMessages = messages.stream()
+                .filter(message -> !message.getSender().getId().equals(user.getId()))
+                .toList();
+        if (incomingMessages.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<UUID, Message> messagesById = incomingMessages.stream()
+                .collect(Collectors.toMap(Message::getId, message -> message));
+
+        return receiptRepository.findByUserIdAndMessageIdIn(user.getId(), messagesById.keySet())
+                .stream()
+                .collect(Collectors.toMap(
+                        receipt -> receipt.getMessage().getId(),
+                        receipt -> createRecipientStatus(
+                                messagesById.get(receipt.getMessage().getId()),
+                                receipt
+                        )
+                ));
+    }
+
+    @Transactional
+    public int catchUpDelivered(String firebaseUid) {
+        User user = requireUser(firebaseUid);
+        LocalDateTime deliveredAt = LocalDateTime.now();
+
+        List<PendingDeliveryFrontier> frontiers =
+                receiptRepository.findPendingDeliveryFrontiers(user.getId());
+
+        frontiers.forEach(frontier -> {
+            int updated = receiptRepository.markQueueDeliveredThrough(
+                    user.getId(),
+                    frontier.getConversationId(),
+                    frontier.getCreatedAt(),
+                    frontier.getMessageId(),
+                    deliveredAt
+            );
+
+            if (updated > 0) {
+                Message message = requireMessage(frontier.getMessageId());
+                eventService.publishToSender(
+                        MessageConstants.DELIVERED_EVENT,
+                        message,
+                        user
+                );
+            }
+        });
+
+        return frontiers.size();
+    }
+
     private MessageTransferSummary createSummary(
             Message message,
             List<MessageReceipt> receipts
@@ -188,6 +257,19 @@ public class MessageReceiptService {
                 delivered,
                 read
         );
+    }
+
+    private MessageTransferStatus createRecipientStatus(
+            Message message,
+            MessageReceipt receipt
+    ) {
+        if (receipt.getReadVersion() >= message.getVersion()) {
+            return MessageTransferStatus.READ;
+        }
+        if (receipt.getDeliveredVersion() >= message.getVersion()) {
+            return MessageTransferStatus.DELIVERED;
+        }
+        return MessageTransferStatus.SENT;
     }
 
     private User requireUser(String firebaseUid) {
