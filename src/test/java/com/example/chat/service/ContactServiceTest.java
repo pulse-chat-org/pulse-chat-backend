@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.SliceImpl;
+import com.example.chat.constants.SearchConstants;
 
 import com.example.chat.dto.ContactResponse;
 import com.example.chat.dto.ContactCreateRequest;
@@ -33,11 +36,14 @@ class ContactServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private DeviceService deviceService;
+
     private ContactService contactService;
 
     @BeforeEach
     void setUp() {
-        contactService = new ContactService(contactRepository, userService);
+        contactService = new ContactService(contactRepository, userService, deviceService);
     }
 
     @Test
@@ -46,16 +52,17 @@ class ContactServiceTest {
         User target = user("target");
         Contact contact = contact(owner, target);
         when(userService.findByFirebaseUid(owner.getFirebaseUid())).thenReturn(Optional.of(owner));
-        when(contactRepository.findByOwnerOrContactUserOrderByCreatedAtDesc(owner, owner))
-                .thenReturn(List.of(contact));
+        var pageable = PageRequest.of(SearchConstants.DEFAULT_PAGE, SearchConstants.DEFAULT_PAGE_SIZE);
+        when(contactRepository.findAccessiblePage(owner, null, null, pageable))
+                .thenReturn(new SliceImpl<>(List.of(contact), pageable, false));
 
-        List<ContactResponse> result = contactService.getContacts(owner.getFirebaseUid());
+        List<ContactResponse> result = contactService.getPage(owner.getFirebaseUid(), null, SearchConstants.DEFAULT_PAGE_SIZE).items();
 
         assertThat(result).singleElement().satisfies(response -> {
             assertThat(response.contactUserId()).isEqualTo(target.getId());
             assertThat(response.username()).isEqualTo(target.getUsername());
         });
-        verify(contactRepository).findByOwnerOrContactUserOrderByCreatedAtDesc(owner, owner);
+        verify(contactRepository).findAccessiblePage(owner, null, null, pageable);
     }
 
     @Test
@@ -64,16 +71,17 @@ class ContactServiceTest {
         User target = user("target");
         Contact contact = contact(owner, target);
         when(userService.findByFirebaseUid(target.getFirebaseUid())).thenReturn(Optional.of(target));
-        when(contactRepository.findByOwnerOrContactUserOrderByCreatedAtDesc(target, target))
-                .thenReturn(List.of(contact));
+        var pageable = PageRequest.of(SearchConstants.DEFAULT_PAGE, SearchConstants.DEFAULT_PAGE_SIZE);
+        when(contactRepository.findAccessiblePage(target, null, null, pageable))
+                .thenReturn(new SliceImpl<>(List.of(contact), pageable, false));
 
-        List<ContactResponse> result = contactService.getContacts(target.getFirebaseUid());
+        List<ContactResponse> result = contactService.getPage(target.getFirebaseUid(), null, SearchConstants.DEFAULT_PAGE_SIZE).items();
 
         assertThat(result).singleElement().satisfies(response -> {
             assertThat(response.contactUserId()).isEqualTo(owner.getId());
             assertThat(response.username()).isEqualTo(owner.getUsername());
         });
-        verify(contactRepository).findByOwnerOrContactUserOrderByCreatedAtDesc(target, target);
+        verify(contactRepository).findAccessiblePage(target, null, null, pageable);
     }
 
     @Test

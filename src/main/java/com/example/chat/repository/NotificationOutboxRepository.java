@@ -12,12 +12,18 @@ import java.util.UUID;
 public interface NotificationOutboxRepository extends JpaRepository<NotificationOutbox, UUID> {
 
     @Query(value = """
-            SELECT *
-            FROM notification_outbox
-            WHERE status IN ('PENDING', 'RETRY', 'PROCESSING')
-              AND available_at <= :now
-            ORDER BY created_at
-            FOR UPDATE SKIP LOCKED
+            SELECT candidate.*
+            FROM notification_outbox candidate
+            WHERE candidate.status IN ('PENDING', 'RETRY', 'PROCESSING')
+              AND candidate.available_at <= :now
+              AND NOT EXISTS (
+                  SELECT 1 FROM notification_outbox earlier
+                  WHERE earlier.recipient_id = candidate.recipient_id
+                    AND earlier.status IN ('PENDING', 'RETRY', 'PROCESSING')
+                    AND (earlier.created_at, earlier.id) < (candidate.created_at, candidate.id)
+              )
+            ORDER BY candidate.created_at, candidate.id
+            FOR UPDATE OF candidate SKIP LOCKED
             LIMIT :batchSize
             """, nativeQuery = true)
     List<NotificationOutbox> lockDispatchableBatch(

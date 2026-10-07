@@ -1,6 +1,7 @@
 package com.example.chat.constants;
 
 public final class ErrorMessageConstants {
+    public static final String REFRESH_UNAVAILABLE = "Token refresh is temporarily unavailable";
 
     public static final String USER_NOT_FOUND = "User not found";
     public static final String CONTACT_NOT_FOUND = "Contact not found";
@@ -9,6 +10,8 @@ public final class ErrorMessageConstants {
     public static final String MESSAGE_RECEIPT_NOT_FOUND = "Message receipt not found";
     public static final String INVALID_MESSAGE_VERSION = "Invalid message version";
     public static final String INVALID_MESSAGE_CURSOR = "Invalid message cursor";
+    public static final String INVALID_CONTACT_CURSOR = "Invalid contact cursor";
+    public static final String INVALID_CONVERSATION_CURSOR = "Invalid conversation cursor";
     public static final String CLIENT_MESSAGE_ID_IN_USE = "Client message ID is already in use";
     public static final String DELETED_MESSAGE_EDIT = "Deleted message cannot be edited";
     public static final String MESSAGE_CONVERSATION_MISMATCH = "Message does not belong to conversation";

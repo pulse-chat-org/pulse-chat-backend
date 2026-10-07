@@ -6,6 +6,8 @@ import java.util.UUID;
 public record MessagePageResponse(
         List<MessageResponse> items,
         UUID nextCursor,
-        boolean hasMore
+        boolean hasMore,
+        UUID previousCursor,
+        boolean hasNewer
 ) {
 }

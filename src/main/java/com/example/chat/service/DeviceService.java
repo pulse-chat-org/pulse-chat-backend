@@ -13,7 +13,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.UUID;
+import com.example.chat.constants.PresenceConstants;
+import com.example.chat.repository.UserPresenceProjection;
 
 @Service
 public class DeviceService {
@@ -63,6 +70,40 @@ public class DeviceService {
         device.setEnabled(false);
         device.setLastSeenAt(LocalDateTime.now());
         deviceRepository.save(device);
+    }
+
+    @Transactional
+    public void touchPresence(String firebaseUid, String appInstanceId) {
+        User currentUser = requireUser(firebaseUid);
+        Device device = deviceRepository.findByAppInstanceIdAndUserId(appInstanceId, currentUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        ErrorMessageConstants.DEVICE_NOT_FOUND));
+        device.setEnabled(true);
+        device.setLastSeenAt(LocalDateTime.now());
+        deviceRepository.save(device);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, Presence> getPresence(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        LocalDateTime onlineThreshold = LocalDateTime.now()
+                .minusSeconds(PresenceConstants.ONLINE_WINDOW_SECONDS);
+        return deviceRepository.findLatestPresenceByUserIds(List.copyOf(userIds))
+                .stream()
+                .collect(Collectors.toMap(
+                        UserPresenceProjection::getUserId,
+                        projection -> new Presence(
+                                projection.getLastSeenAt() != null
+                                        && !projection.getLastSeenAt().isBefore(onlineThreshold),
+                                projection.getLastSeenAt()
+                        )
+                ));
+    }
+
+    public record Presence(boolean online, LocalDateTime lastSeenAt) {
     }
 
     private User requireUser(String firebaseUid) {

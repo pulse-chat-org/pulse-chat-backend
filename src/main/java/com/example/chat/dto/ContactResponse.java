@@ -12,6 +12,8 @@ public record ContactResponse(
         String lastName,
         String avatarUrl,
         String alias,
+        boolean online,
+        LocalDateTime lastSeenAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {

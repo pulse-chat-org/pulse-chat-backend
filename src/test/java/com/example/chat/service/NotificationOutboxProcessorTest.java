@@ -46,14 +46,16 @@ class NotificationOutboxProcessorTest {
                 50,
                 60,
                 5,
-                10
+                10,
+                Runnable::run,
+                8
         );
     }
 
     @Test
     void processBatchClaimsConfiguredBatch() {
         ClaimedOutboxEvent event = event();
-        when(claimService.claim(50, 60)).thenReturn(List.of(event));
+        when(claimService.claim(8, 60)).thenReturn(List.of(event), List.of());
         when(deviceRepository.findByUserIdAndEnabledTrueAndFcmTokenIsNotNull(event.recipientId()))
                 .thenReturn(List.of());
 

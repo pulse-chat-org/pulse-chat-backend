@@ -2,6 +2,7 @@ package com.example.chat.controller;
 
 import com.example.chat.constants.MessageConstants;
 import com.example.chat.constants.FirebaseConstants;
+import com.example.chat.constants.SearchConstants;
 import com.example.chat.dto.*;
 import com.example.chat.service.ConversationService;
 import com.example.chat.service.MessageService;
@@ -10,7 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -25,11 +25,24 @@ public class ConversationController {
         this.messageService = messageService;
     }
 
-    @GetMapping
-    public ResponseEntity<List<ConversationResponse>> list(
-            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid
+    @GetMapping("/search")
+    public ResponseEntity<SearchPageResponse<ConversationResponse>> search(
+            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
+            @RequestParam String q,
+            @RequestParam(defaultValue = SearchConstants.DEFAULT_PAGE_TEXT) int page,
+            @RequestParam(defaultValue = SearchConstants.DEFAULT_PAGE_SIZE_TEXT) int size
     ) {
-        return ResponseEntity.ok(conversationService.list(firebaseUid));
+        return ResponseEntity.ok(conversationService.search(firebaseUid, q, page, size));
+    }
+
+    @GetMapping
+    public ResponseEntity<CursorPageResponse<ConversationResponse>> list(
+            @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
+            @RequestParam(required = false) UUID cursor,
+            @RequestParam(defaultValue = SearchConstants.DEFAULT_PAGE_SIZE_TEXT) int size,
+            @RequestParam(defaultValue = SearchConstants.DEFAULT_NEWER_TEXT) boolean newer
+    ) {
+        return ResponseEntity.ok(conversationService.getPage(firebaseUid, cursor, size, newer));
     }
 
     @GetMapping("/{conversationId}")
@@ -54,9 +67,10 @@ public class ConversationController {
             @RequestAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE) String firebaseUid,
             @PathVariable UUID conversationId,
             @RequestParam(required = false) UUID cursor,
-            @RequestParam(defaultValue = MessageConstants.DEFAULT_PAGE_SIZE_TEXT) int size
+            @RequestParam(defaultValue = MessageConstants.DEFAULT_PAGE_SIZE_TEXT) int size,
+            @RequestParam(defaultValue = MessageConstants.DEFAULT_NEWER_TEXT) boolean newer
     ) {
-        return ResponseEntity.ok(messageService.getMessages(firebaseUid, conversationId, cursor, size));
+        return ResponseEntity.ok(messageService.getMessages(firebaseUid, conversationId, cursor, size, newer));
     }
 
     @PostMapping("/{conversationId}/messages")

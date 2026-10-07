@@ -3,13 +3,16 @@ package com.example.chat.dto;
 import com.example.chat.model.User;
 
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 public record PublicUserProfileResponse(
         UUID id,
         String username,
         String firstName,
         String lastName,
-        String avatarUrl
+        String avatarUrl,
+        boolean online,
+        LocalDateTime lastSeenAt
 ) {
     public static PublicUserProfileResponse from(
             User user,
@@ -20,7 +23,24 @@ public record PublicUserProfileResponse(
                 user.getUsername(),
                 user.getFirstName(),
                 user.getLastName(),
-                avatarUrl
+                avatarUrl,
+                false,
+                null
+        );
+    }
+
+    public PublicUserProfileResponse withPresence(
+            boolean isOnline,
+            LocalDateTime latestSeenAt
+    ) {
+        return new PublicUserProfileResponse(
+                id,
+                username,
+                firstName,
+                lastName,
+                avatarUrl,
+                isOnline,
+                latestSeenAt
         );
     }
 }

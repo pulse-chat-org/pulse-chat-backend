@@ -310,6 +310,11 @@ public class AdminAuthController {
             if (resp.statusCode() != HttpConstants.OK_STATUS) {
                 String respBody = resp.body();
                 String msg = "Failed to refresh token";
+                if (HttpStatus.valueOf(resp.statusCode()).is5xxServerError()
+                        || resp.statusCode() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                            .body(err(ErrorCodeConstants.REFRESH_FAILED, ErrorMessageConstants.REFRESH_UNAVAILABLE));
+                }
                 try {
                     Map<String, Object> jb = mapper.readValue(respBody, Map.class);
                     if (jb.containsKey(AuthFieldConstants.ERROR)) {

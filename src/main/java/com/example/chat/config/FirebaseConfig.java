@@ -2,6 +2,8 @@ package com.example.chat.config;
 
 import com.example.chat.notification.FirebasePushNotificationGateway;
 import com.example.chat.notification.PushNotificationGateway;
+import com.example.chat.constants.FirebaseConstants;
+import java.util.concurrent.TimeUnit;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -32,6 +34,8 @@ public class FirebaseConfig {
         try (InputStream credentials = credentialsResource.getInputStream()) {
             FirebaseOptions options = FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(credentials))
+                    .setConnectTimeout((int) TimeUnit.SECONDS.toMillis(FirebaseConstants.REST_TIMEOUT_SECONDS))
+                    .setReadTimeout((int) TimeUnit.SECONDS.toMillis(FirebaseConstants.REST_TIMEOUT_SECONDS))
                     .build();
             return FirebaseApp.initializeApp(options);
         }

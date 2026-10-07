@@ -1,7 +1,9 @@
 package com.example.chat.service;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
 
 import com.example.chat.dto.UserProfileUpdateRequest;
 import org.springframework.stereotype.Service;
@@ -98,6 +100,11 @@ public class UserService {
 
     public Optional<User> findById(UUID id) {
         return userRepository.findById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<User> findFriendRecommendations(User currentUser, Pageable pageable) {
+        return userRepository.findFriendRecommendations(currentUser, pageable);
     }
 
     public Optional<User> findByFirebaseUid(String firebaseUid) {

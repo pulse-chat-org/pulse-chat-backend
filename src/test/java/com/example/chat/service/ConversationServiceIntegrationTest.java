@@ -1,6 +1,7 @@
 package com.example.chat.service;
 
 import com.example.chat.repository.UserRepository;
+import com.example.chat.constants.SearchConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +20,7 @@ class ConversationServiceIntegrationTest {
     @Test
     void listsConversationsForPersistedUsers() {
         userRepository.findAll().forEach(user -> assertDoesNotThrow(
-                () -> conversationService.list(user.getFirebaseUid())
+                () -> conversationService.getPage(user.getFirebaseUid(), null, SearchConstants.DEFAULT_PAGE_SIZE)
         ));
     }
 }

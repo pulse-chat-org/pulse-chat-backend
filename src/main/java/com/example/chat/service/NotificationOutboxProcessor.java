@@ -9,6 +9,7 @@ import com.example.chat.notification.PushNotificationException;
 import com.example.chat.notification.PushNotificationGateway;
 import com.example.chat.repository.DeviceRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 @Service
 @ConditionalOnProperty(
@@ -31,6 +34,8 @@ public class NotificationOutboxProcessor {
     private final int leaseSeconds;
     private final int maxAttempts;
     private final int baseRetrySeconds;
+    private final Executor executor;
+    private final int workerCount;
 
     public NotificationOutboxProcessor(
             OutboxClaimService claimService,
@@ -39,7 +44,9 @@ public class NotificationOutboxProcessor {
             @Value(OutboxConstants.BATCH_SIZE_PROPERTY) int batchSize,
             @Value(OutboxConstants.LEASE_SECONDS_PROPERTY) int leaseSeconds,
             @Value(OutboxConstants.MAX_ATTEMPTS_PROPERTY) int maxAttempts,
-            @Value(OutboxConstants.BASE_RETRY_SECONDS_PROPERTY) int baseRetrySeconds
+            @Value(OutboxConstants.BASE_RETRY_SECONDS_PROPERTY) int baseRetrySeconds,
+            @Qualifier(OutboxConstants.EXECUTOR_BEAN) Executor executor,
+            @Value(OutboxConstants.WORKER_COUNT_PROPERTY) int workerCount
     ) {
         this.claimService = claimService;
         this.deviceRepository = deviceRepository;
@@ -48,17 +55,30 @@ public class NotificationOutboxProcessor {
         this.leaseSeconds = leaseSeconds;
         this.maxAttempts = maxAttempts;
         this.baseRetrySeconds = baseRetrySeconds;
+        this.executor = executor;
+        this.workerCount = workerCount;
     }
 
     @Scheduled(fixedDelayString = OutboxConstants.FIXED_DELAY_PROPERTY)
     public void processBatch() {
-        claimService.claim(batchSize, leaseSeconds).forEach(this::process);
+        int remaining = batchSize;
+        while (remaining > 0) {
+            List<ClaimedOutboxEvent> events = claimService.claim(Math.min(remaining, workerCount), leaseSeconds);
+            if (events.isEmpty()) {
+                return;
+            }
+            CompletableFuture<?>[] tasks = events.stream()
+                    .map(event -> CompletableFuture.runAsync(() -> process(event), executor))
+                    .toArray(CompletableFuture[]::new);
+            CompletableFuture.allOf(tasks).join();
+            remaining -= events.size();
+        }
     }
 
     void process(ClaimedOutboxEvent event) {
-        List<Device> devices = deviceRepository
-                .findByUserIdAndEnabledTrueAndFcmTokenIsNotNull(event.recipientId());
         try {
+            List<Device> devices = deviceRepository
+                    .findByUserIdAndEnabledTrueAndFcmTokenIsNotNull(event.recipientId());
             for (Device device : devices) {
                 send(event, device);
             }

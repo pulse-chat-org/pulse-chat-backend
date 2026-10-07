@@ -83,10 +83,6 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
                         NotificationConstants.APNS_PUSH_TYPE_HEADER,
                         NotificationConstants.APNS_ALERT_PUSH_TYPE
                 )
-                .putHeader(
-                        NotificationConstants.APNS_COLLAPSE_ID_HEADER,
-                        conversationId
-                )
                 .setAps(
                         Aps.builder()
                                 .setThreadId(conversationId)

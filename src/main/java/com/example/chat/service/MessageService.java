@@ -9,7 +9,7 @@ import com.example.chat.dto.MessageTransferSummary;
 import com.example.chat.dto.MessageUpdateRequest;
 import com.example.chat.model.*;
 import com.example.chat.repository.*;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -51,7 +51,7 @@ public class MessageService {
     }
 
     @Transactional(readOnly = true)
-    public MessagePageResponse getMessages(String firebaseUid, UUID conversationId, UUID cursor, int requestedSize) {
+    public MessagePageResponse getMessages(String firebaseUid, UUID conversationId, UUID cursor, int requestedSize, boolean newer) {
         User currentUser = conversationService.requireParticipant(firebaseUid, conversationId);
         int size = requestedSize <= 0
                 ? MessageConstants.DEFAULT_PAGE_SIZE
@@ -61,15 +61,17 @@ public class MessageService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         ErrorMessageConstants.INVALID_MESSAGE_CURSOR));
         PageRequest pageRequest = PageRequest.of(0, size);
-        Page<Message> page = cursorMessage == null
+        Slice<Message> page = cursorMessage == null
                 ? messageRepository.findByConversationIdOrderByCreatedAtDescIdDesc(conversationId, pageRequest)
-                : messageRepository.findPageBeforeCursor(
+                : newer ? messageRepository.findPageAfterCursor(
+                        conversationId, cursorMessage.getCreatedAt(), cursorMessage.getId(), pageRequest
+                ) : messageRepository.findPageBeforeCursor(
                         conversationId,
                         cursorMessage.getCreatedAt(),
                         cursorMessage.getId(),
                         pageRequest
                 );
-        List<Message> messages = page.getContent();
+        List<Message> messages = newer && cursorMessage != null ? page.getContent().reversed() : page.getContent();
         List<Message> outgoingMessages = messages.stream()
                 .filter(message -> message.getSender().getId().equals(currentUser.getId()))
                 .toList();
@@ -85,8 +87,11 @@ public class MessageService {
                         recipientStatuses.get(message.getId())
                 ))
                 .toList();
-        UUID nextCursor = page.hasNext() && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
-        return new MessagePageResponse(items, nextCursor, page.hasNext());
+        boolean hasMore = newer && cursorMessage != null || page.hasNext();
+        boolean hasNewer = cursorMessage != null && (!newer || page.hasNext());
+        UUID nextCursor = hasMore && !items.isEmpty() ? items.getLast().id() : null;
+        UUID previousCursor = hasNewer && !items.isEmpty() ? items.getFirst().id() : null;
+        return new MessagePageResponse(items, nextCursor, hasMore, previousCursor, hasNewer);
     }
 
     @Transactional

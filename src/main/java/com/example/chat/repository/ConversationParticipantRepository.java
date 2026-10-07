@@ -29,21 +29,17 @@ public interface ConversationParticipantRepository
             @Param("conversationIds") Collection<UUID> conversationIds
     );
 
-    @Query("""
-            SELECT participant.conversation.id AS conversationId,
-                   COUNT(message.id) AS unreadCount
-            FROM ConversationParticipant participant
-            LEFT JOIN Message message
-              ON message.conversation = participant.conversation
-             AND (
-                    participant.lastReadAt IS NULL
-                    OR message.createdAt > participant.lastReadAt
-                 )
-            WHERE participant.user.id = :userId
-              AND participant.leftAt IS NULL
-              AND participant.conversation.id IN :conversationIds
-            GROUP BY participant.conversation.id
-            """)
+    @Query(value = """
+            SELECT participant.conversation_id AS "conversationId",
+                   (SELECT COUNT(*) FROM messages message
+                    WHERE message.conversation_id = participant.conversation_id
+                      AND message.created_at > COALESCE(participant.last_read_at, '-infinity'::timestamp)
+                   ) AS "unreadCount"
+            FROM conversation_participants participant
+            WHERE participant.user_id = :userId
+              AND participant.left_at IS NULL
+              AND participant.conversation_id IN :conversationIds
+            """, nativeQuery = true)
     List<ConversationUnreadCount> findUnreadCounts(
             @Param("userId") UUID userId,
             @Param("conversationIds") Collection<UUID> conversationIds

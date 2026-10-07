@@ -14,6 +14,8 @@ public record ConversationResponse(
         String otherFirstName,
         String otherLastName,
         String otherAvatarUrl,
+        boolean otherUserOnline,
+        LocalDateTime otherUserLastSeenAt,
         MessageResponse lastMessage,
         long unreadCount,
         LocalDateTime lastMessageAt,
