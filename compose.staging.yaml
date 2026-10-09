@@ -1,0 +1,56 @@
+name: pulse-chat-staging
+
+services:
+  db:
+    image: postgres:17-bookworm
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: pulse_chat_staging
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pulse_chat_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    image: pulse-chat-backend:staging-001
+    build:
+      context: .
+    env_file:
+      - .env.staging
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/pulse_chat_staging
+      SPRING_DATASOURCE_USERNAME: pulse_chat_staging_app
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_JPA_SHOW_SQL: "false"
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "false"
+    volumes:
+      - type: bind
+        source: ./staging/service-account.json
+        target: /app/staging/service-account.json
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:

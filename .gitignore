@@ -52,6 +52,7 @@ build/
 
 # Firebase client configuration
 **/google-services.json
+**/firebase-admin.json
 **/GoogleService-Info.plist
 
 # AI tool generated
