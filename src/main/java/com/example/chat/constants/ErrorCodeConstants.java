@@ -20,11 +20,15 @@ public final class ErrorCodeConstants {
     public static final String MEDIA_GLOBAL_STORAGE_LIMIT = "MEDIA_GLOBAL_STORAGE_LIMIT";
     public static final String MEDIA_USER_DAILY_UPLOAD_LIMIT = "MEDIA_USER_DAILY_UPLOAD_LIMIT";
     public static final String MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT = "MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT";
+    public static final String MEDIA_USER_UPLOAD_RATE_LIMIT = "MEDIA_USER_UPLOAD_RATE_LIMIT";
+    public static final String MEDIA_GLOBAL_UPLOAD_RATE_LIMIT = "MEDIA_GLOBAL_UPLOAD_RATE_LIMIT";
     public static final Map<String, String> MEDIA_QUOTA_CODES = Map.of(
             StorageQuotaConstants.USER_FULL, MEDIA_USER_STORAGE_LIMIT,
             StorageQuotaConstants.GLOBAL_FULL, MEDIA_GLOBAL_STORAGE_LIMIT,
             UploadQuotaConstants.USER_LIMIT_REACHED, MEDIA_USER_DAILY_UPLOAD_LIMIT,
-            UploadQuotaConstants.GLOBAL_LIMIT_REACHED, MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT);
+            UploadQuotaConstants.GLOBAL_LIMIT_REACHED, MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT,
+            UploadRateLimitConstants.USER_LIMIT_REACHED, MEDIA_USER_UPLOAD_RATE_LIMIT,
+            UploadRateLimitConstants.GLOBAL_LIMIT_REACHED, MEDIA_GLOBAL_UPLOAD_RATE_LIMIT);
 
     private ErrorCodeConstants() {
     }

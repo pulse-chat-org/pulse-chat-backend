@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,16 +31,16 @@ import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.UserRecord;
 import com.google.firebase.auth.UserRecord.CreateRequest;
 
-import io.github.cdimascio.dotenv.Dotenv;
-
 @RestController
 @RequestMapping("/api/admin/auth")
 public class AdminAuthController {
 
     private final UserService userService;
+    private final Environment environment;
 
-    public AdminAuthController(UserService userService) {
+    public AdminAuthController(UserService userService, Environment environment) {
         this.userService = userService;
+        this.environment = environment;
     }
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -112,14 +113,7 @@ public class AdminAuthController {
             String customToken = FirebaseAuth.getInstance().createCustomToken(uid);
 
             // Try to sign in the newly created user (so lastSignInTime is recorded in Firebase)
-            String apiKey = System.getenv(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-            if (apiKey == null || apiKey.isBlank()) {
-                try {
-                    Dotenv dotenv = Dotenv.configure().directory(EnvironmentConstants.RESOURCES_DIRECTORY).filename(EnvironmentConstants.ENV_FILENAME).load();
-                    apiKey = dotenv.get(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-                } catch (Exception ignored) {
-                }
-            }
+            String apiKey = environment.getProperty(EnvironmentConstants.FIREBASE_WEB_API_KEY);
 
             if (apiKey != null && !apiKey.isBlank()) {
                 try {
@@ -200,15 +194,7 @@ public class AdminAuthController {
 
         String email = user.getEmail();
 
-        String apiKey = System.getenv(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-        if (apiKey == null || apiKey.isBlank()) {
-            // Try loading from resources/.env for local dev
-            try {
-                Dotenv dotenv = Dotenv.configure().directory(EnvironmentConstants.RESOURCES_DIRECTORY).filename(EnvironmentConstants.ENV_FILENAME).load();
-                apiKey = dotenv.get(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-            } catch (Exception ignored) {
-            }
-        }
+        String apiKey = environment.getProperty(EnvironmentConstants.FIREBASE_WEB_API_KEY);
 
         if (apiKey == null || apiKey.isBlank()) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err(
@@ -281,14 +267,7 @@ public class AdminAuthController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err("NO_REFRESH_TOKEN", "Missing refreshToken"));
         }
 
-        String apiKey = System.getenv(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-        if (apiKey == null || apiKey.isBlank()) {
-            try {
-                io.github.cdimascio.dotenv.Dotenv dotenv = io.github.cdimascio.dotenv.Dotenv.configure().directory(EnvironmentConstants.RESOURCES_DIRECTORY).filename(EnvironmentConstants.ENV_FILENAME).load();
-                apiKey = dotenv.get(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-            } catch (Exception ignored) {
-            }
-        }
+        String apiKey = environment.getProperty(EnvironmentConstants.FIREBASE_WEB_API_KEY);
 
         if (apiKey == null || apiKey.isBlank()) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("NO_API_KEY", "FIREBASE_WEB_API_KEY not configured"));
@@ -381,14 +360,7 @@ public class AdminAuthController {
 
         // Else if refreshToken provided, try to revoke by exchanging it to uid (via securetoken) then revoke.
         if (refreshToken != null && !refreshToken.isBlank()) {
-            String apiKey = System.getenv(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-            if (apiKey == null || apiKey.isBlank()) {
-                try {
-                    io.github.cdimascio.dotenv.Dotenv dotenv = io.github.cdimascio.dotenv.Dotenv.configure().directory(EnvironmentConstants.RESOURCES_DIRECTORY).filename(EnvironmentConstants.ENV_FILENAME).load();
-                    apiKey = dotenv.get(EnvironmentConstants.FIREBASE_WEB_API_KEY);
-                } catch (Exception ignored) {
-                }
-            }
+            String apiKey = environment.getProperty(EnvironmentConstants.FIREBASE_WEB_API_KEY);
 
             if (apiKey == null || apiKey.isBlank()) {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err("NO_API_KEY", "FIREBASE_WEB_API_KEY not configured"));

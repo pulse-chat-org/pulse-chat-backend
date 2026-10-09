@@ -63,8 +63,14 @@ public class FirebasePushNotificationGateway implements PushNotificationGateway 
             MessagingErrorCode errorCode = exception.getMessagingErrorCode();
             boolean invalidToken = errorCode == MessagingErrorCode.UNREGISTERED
                     || errorCode == MessagingErrorCode.SENDER_ID_MISMATCH;
+            String failureCode = NotificationConstants.SEND_FAILED;
+            if (errorCode != null) {
+                failureCode = errorCode.name();
+            } else if (exception.getErrorCode() != null) {
+                failureCode = exception.getErrorCode().name();
+            }
             throw new PushNotificationException(
-                    NotificationConstants.SEND_FAILED,
+                    failureCode,
                     exception,
                     invalidToken
             );

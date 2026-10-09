@@ -41,6 +41,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./staging/cloudfront-signing-private.pem
+        target: /app/staging/cloudfront-signing-private.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:8082:8080"
     depends_on:

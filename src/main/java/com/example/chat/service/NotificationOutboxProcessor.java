@@ -1,6 +1,7 @@
 package com.example.chat.service;
 
 import com.example.chat.constants.NotificationConstants;
+import com.example.chat.constants.MessageConstants;
 import com.example.chat.constants.OutboxConstants;
 import com.example.chat.constants.PrivateAccessConstants;
 import com.example.chat.model.Device;
@@ -35,6 +36,7 @@ public class NotificationOutboxProcessor {
     private final PushNotificationGateway pushGateway;
     private final UserRepository userRepository;
     private final PrivateAccessPolicy privateAccessPolicy;
+    private final CloudFrontUrlService downloadUrls;
     private final int batchSize;
     private final int leaseSeconds;
     private final int maxAttempts;
@@ -48,6 +50,7 @@ public class NotificationOutboxProcessor {
             PushNotificationGateway pushGateway,
             UserRepository userRepository,
             PrivateAccessPolicy privateAccessPolicy,
+            CloudFrontUrlService downloadUrls,
             @Value(OutboxConstants.BATCH_SIZE_PROPERTY) int batchSize,
             @Value(OutboxConstants.LEASE_SECONDS_PROPERTY) int leaseSeconds,
             @Value(OutboxConstants.MAX_ATTEMPTS_PROPERTY) int maxAttempts,
@@ -60,6 +63,7 @@ public class NotificationOutboxProcessor {
         this.pushGateway = pushGateway;
         this.userRepository = userRepository;
         this.privateAccessPolicy = privateAccessPolicy;
+        this.downloadUrls = downloadUrls;
         this.batchSize = batchSize;
         this.leaseSeconds = leaseSeconds;
         this.maxAttempts = maxAttempts;
@@ -138,7 +142,13 @@ public class NotificationOutboxProcessor {
         data.put(NotificationConstants.AGGREGATE_ID, event.aggregateId().toString());
         event.payload().forEach((key, value) -> {
             if (value != null) {
-                data.put(key, String.valueOf(value));
+                String text = String.valueOf(value);
+                if (MessageConstants.EVENT_SENDER_AVATAR_URL.equals(key)) {
+                    text = downloadUrls.refreshDownloadUrl(text);
+                }
+                if (text != null) {
+                    data.put(key, text);
+                }
             }
         });
         return Map.copyOf(data);

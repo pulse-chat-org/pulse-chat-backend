@@ -1,0 +1,61 @@
+# Apply after compose.staging.yaml on the 2 GiB amd64 server.
+services:
+  db:
+    restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 512m
+    stop_grace_period: 30s
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=30
+
+  backend:
+    image: ${BACKEND_IMAGE:-pulse-chat-backend:staging-001}
+    build: !reset null
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 896m
+    memswap_limit: 1152m
+    stop_grace_period: 30s
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+      SERVER_TOMCAT_THREADS_MAX: "32"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 192m
+    environment:
+      SERVER_DOMAIN: ${SERVER_DOMAIN:?Set SERVER_DOMAIN to your DNS hostname}
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

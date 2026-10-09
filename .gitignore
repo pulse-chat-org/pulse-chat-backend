@@ -42,10 +42,13 @@ build/
 **/.env.*
 
 # Firebase Admin / APNs
+/local/
+/staging/
 **/service-account*.json
 *.p8
 
 # Signing credentials
+*.pem
 *.jks
 *.keystore
 !android/app/debug.keystore

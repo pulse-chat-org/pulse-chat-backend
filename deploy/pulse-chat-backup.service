@@ -1,0 +1,17 @@
+[Unit]
+Description=PulseChat staging PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/home/ubuntu/pulse-chat-backend
+Environment=BACKUP_DIRECTORY=/home/ubuntu/pulse-chat-backups
+Environment=BACKUP_OWNER=ubuntu:ubuntu
+ExecStart=/bin/bash /home/ubuntu/pulse-chat-backend/scripts/backup-staging-db.sh
+UMask=0077
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=30min

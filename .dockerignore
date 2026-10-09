@@ -21,4 +21,5 @@
 **/*.keystore
 **/secrets/**
 **/credentials/**
+local/
 staging/

@@ -38,20 +38,26 @@ public class S3StorageService {
 
     private final S3Client s3Client;
     private final S3Properties properties;
+    private final CloudFrontUrlService downloadUrls;
     private final boolean uploadEnabled;
     private final UploadQuotaService uploadQuotaService;
+    private final UploadRateLimitService uploadRateLimit;
     private final MediaStorageQuotaService storageQuota;
 
     public S3StorageService(
             S3Client s3Client,
             S3Properties properties,
+            CloudFrontUrlService downloadUrls,
             UploadQuotaService uploadQuotaService,
+            UploadRateLimitService uploadRateLimit,
             MediaStorageQuotaService storageQuota,
             @Value(StorageConstants.UPLOAD_ENABLED_PROPERTY) boolean uploadEnabled
     ) {
         this.s3Client = s3Client;
         this.properties = properties;
+        this.downloadUrls = downloadUrls;
         this.uploadQuotaService = uploadQuotaService;
+        this.uploadRateLimit = uploadRateLimit;
         this.storageQuota = storageQuota;
         this.uploadEnabled = uploadEnabled;
     }
@@ -66,6 +72,7 @@ public class S3StorageService {
                     ErrorMessageConstants.MEDIA_UPLOAD_DISABLED
             );
         }
+        uploadRateLimit.reserve(userId);
         validateAvatar(avatar);
         uploadQuotaService.reserve(userId);
 
@@ -213,16 +220,7 @@ public class S3StorageService {
     }
 
     public String createDownloadUrl(String objectKey) {
-        if (objectKey == null || objectKey.isBlank()) {
-            return null;
-        }
-
-        String baseUrl = properties.cdnBaseUrl();
-        String separator = baseUrl.endsWith(
-                StorageConstants.URL_PATH_SEPARATOR
-        ) ? "" : StorageConstants.URL_PATH_SEPARATOR;
-
-        return baseUrl + separator + objectKey;
+        return downloadUrls.createDownloadUrl(objectKey);
     }
 
     private void validateAvatar(MultipartFile avatar) {

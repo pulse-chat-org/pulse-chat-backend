@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily PulseChat staging backup at 03:00 Vietnam time
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+AccuracySec=1min
+Unit=pulse-chat-backup.service
+
+[Install]
+WantedBy=timers.target

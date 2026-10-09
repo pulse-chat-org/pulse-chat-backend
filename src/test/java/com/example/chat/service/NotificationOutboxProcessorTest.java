@@ -43,6 +43,9 @@ class NotificationOutboxProcessorTest {
     @Mock
     private PrivateAccessPolicy privateAccessPolicy;
 
+    @Mock
+    private CloudFrontUrlService downloadUrls;
+
     private NotificationOutboxProcessor processor;
 
     @BeforeEach
@@ -53,6 +56,7 @@ class NotificationOutboxProcessorTest {
                 pushGateway,
                 userRepository,
                 privateAccessPolicy,
+                downloadUrls,
                 50,
                 60,
                 5,
