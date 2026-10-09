@@ -3,6 +3,10 @@ package com.example.chat.service;
 import com.example.chat.config.S3Properties;
 import com.example.chat.constants.ErrorMessageConstants;
 import com.example.chat.constants.StorageConstants;
+import com.example.chat.constants.StorageQuotaConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +24,7 @@ import java.io.ByteArrayOutputStream;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -29,22 +34,40 @@ import java.util.UUID;
 @Service
 public class S3StorageService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(S3StorageService.class);
+
     private final S3Client s3Client;
     private final S3Properties properties;
+    private final boolean uploadEnabled;
+    private final UploadQuotaService uploadQuotaService;
+    private final MediaStorageQuotaService storageQuota;
 
     public S3StorageService(
             S3Client s3Client,
-            S3Properties properties
+            S3Properties properties,
+            UploadQuotaService uploadQuotaService,
+            MediaStorageQuotaService storageQuota,
+            @Value(StorageConstants.UPLOAD_ENABLED_PROPERTY) boolean uploadEnabled
     ) {
         this.s3Client = s3Client;
         this.properties = properties;
+        this.uploadQuotaService = uploadQuotaService;
+        this.storageQuota = storageQuota;
+        this.uploadEnabled = uploadEnabled;
     }
 
     public String uploadUserAvatar(
             UUID userId,
             MultipartFile avatar
     ) {
+        if (!uploadEnabled) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    ErrorMessageConstants.MEDIA_UPLOAD_DISABLED
+            );
+        }
         validateAvatar(avatar);
+        uploadQuotaService.reserve(userId);
 
         String contentType = avatar.getContentType();
         String extension =
@@ -59,26 +82,43 @@ public class S3StorageService {
                 extension
         );
 
-        List<String> attemptedKeys = new ArrayList<>();
+        byte[] original;
+        byte[] profileBytes;
+        byte[] smallBytes;
         try {
-            byte[] original = avatar.getBytes();
+            original = avatar.getBytes();
             validateImageDimensions(original);
             BufferedImage profile = Thumbnails.of(new ByteArrayInputStream(original))
                     .size(StorageConstants.PROFILE_AVATAR_SIZE, StorageConstants.PROFILE_AVATAR_SIZE)
                     .useExifOrientation(true).asBufferedImage();
-            byte[] profileBytes = encodeThumbnail(profile, StorageConstants.PROFILE_AVATAR_SIZE);
-            byte[] smallBytes = encodeThumbnail(profile, StorageConstants.SMALL_AVATAR_SIZE);
-            putAvatar(objectKey, contentType, original, attemptedKeys);
+            profileBytes = encodeThumbnail(profile, StorageConstants.PROFILE_AVATAR_SIZE);
+            smallBytes = encodeThumbnail(profile, StorageConstants.SMALL_AVATAR_SIZE);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    ErrorMessageConstants.AVATAR_UPLOAD_FAILED, exception);
+        }
+
+        storageQuota.reserve(userId, objectKey, Map.of(
+                objectKey, (long) original.length,
+                objectKey + StorageConstants.PROFILE_AVATAR_SUFFIX, (long) profileBytes.length,
+                objectKey + StorageConstants.SMALL_AVATAR_SUFFIX, (long) smallBytes.length));
+        boolean writesFinished = false;
+        try {
+            putAvatar(objectKey, contentType, original);
             putAvatar(objectKey + StorageConstants.PROFILE_AVATAR_SUFFIX,
-                    StorageConstants.PNG_CONTENT_TYPE, profileBytes, attemptedKeys);
+                    StorageConstants.PNG_CONTENT_TYPE, profileBytes);
             putAvatar(objectKey + StorageConstants.SMALL_AVATAR_SUFFIX,
-                    StorageConstants.PNG_CONTENT_TYPE, smallBytes, attemptedKeys);
+                    StorageConstants.PNG_CONTENT_TYPE, smallBytes);
+            writesFinished = true;
+            storageQuota.uploaded(objectKey);
             return objectKey;
-        } catch (IOException | SdkException exception) {
-            for (String key : attemptedKeys) {
+        } catch (RuntimeException exception) {
+            if (storageQuota.isEnabled() && !writesFinished && exception instanceof SdkException) {
+                LOGGER.warn(StorageQuotaConstants.UPLOAD_UNCERTAIN);
+            } else {
                 try {
-                    deleteObject(key);
-                } catch (SdkException cleanupFailure) {
+                    delete(objectKey);
+                } catch (RuntimeException cleanupFailure) {
                     exception.addSuppressed(cleanupFailure);
                 }
             }
@@ -94,8 +134,11 @@ public class S3StorageService {
         if (objectKey == null || objectKey.isBlank()) {
             return;
         }
+        if (!storageQuota.queueDelete(objectKey)) {
+            return;
+        }
 
-        SdkException failure = null;
+        RuntimeException failure = null;
         List<String> keys = new ArrayList<>(List.of(objectKey));
         if (objectKey.startsWith(StorageConstants.VERSIONED_AVATAR_DIRECTORY + StorageConstants.URL_PATH_SEPARATOR)) {
             keys.add(objectKey + StorageConstants.SMALL_AVATAR_SUFFIX);
@@ -104,7 +147,7 @@ public class S3StorageService {
         for (String key : keys) {
             try {
                 deleteObject(key);
-            } catch (SdkException exception) {
+            } catch (RuntimeException exception) {
                 if (failure == null) {
                     failure = exception;
                 } else {
@@ -124,10 +167,18 @@ public class S3StorageService {
     private void deleteObject(String key) {
         s3Client.deleteObject(DeleteObjectRequest.builder()
                 .bucket(properties.bucket()).key(key).build());
+        storageQuota.deleted(key);
     }
 
-    private void putAvatar(String key, String contentType, byte[] bytes, List<String> attemptedKeys) {
-        attemptedKeys.add(key);
+    public void activateAvatar(String objectKey) {
+        storageQuota.activate(objectKey);
+    }
+
+    public void retireAvatar(String objectKey) {
+        storageQuota.retire(objectKey);
+    }
+
+    private void putAvatar(String key, String contentType, byte[] bytes) {
         s3Client.putObject(PutObjectRequest.builder().bucket(properties.bucket()).key(key)
                 .contentType(contentType).cacheControl(StorageConstants.AVATAR_CACHE_CONTROL)
                 .contentLength((long) bytes.length).build(), RequestBody.fromBytes(bytes));

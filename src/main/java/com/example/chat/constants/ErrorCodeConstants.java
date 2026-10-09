@@ -1,5 +1,7 @@
 package com.example.chat.constants;
 
+import java.util.Map;
+
 public final class ErrorCodeConstants {
 
     public static final String BAD_REQUEST = "BAD_REQUEST";
@@ -14,6 +16,15 @@ public final class ErrorCodeConstants {
     public static final String REFRESH_FAILED = "REFRESH_FAILED";
     public static final String FIREBASE_ERROR = "FIREBASE_ERROR";
     public static final String SERVER_ERROR = "SERVER_ERROR";
+    public static final String MEDIA_USER_STORAGE_LIMIT = "MEDIA_USER_STORAGE_LIMIT";
+    public static final String MEDIA_GLOBAL_STORAGE_LIMIT = "MEDIA_GLOBAL_STORAGE_LIMIT";
+    public static final String MEDIA_USER_DAILY_UPLOAD_LIMIT = "MEDIA_USER_DAILY_UPLOAD_LIMIT";
+    public static final String MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT = "MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT";
+    public static final Map<String, String> MEDIA_QUOTA_CODES = Map.of(
+            StorageQuotaConstants.USER_FULL, MEDIA_USER_STORAGE_LIMIT,
+            StorageQuotaConstants.GLOBAL_FULL, MEDIA_GLOBAL_STORAGE_LIMIT,
+            UploadQuotaConstants.USER_LIMIT_REACHED, MEDIA_USER_DAILY_UPLOAD_LIMIT,
+            UploadQuotaConstants.GLOBAL_LIMIT_REACHED, MEDIA_GLOBAL_DAILY_UPLOAD_LIMIT);
 
     private ErrorCodeConstants() {
     }

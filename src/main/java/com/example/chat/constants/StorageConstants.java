@@ -5,6 +5,8 @@ import java.util.Set;
 
 public final class StorageConstants {
 
+    public static final String UPLOAD_ENABLED_PROPERTY = "${MEDIA_UPLOAD_ENABLED:true}";
+
     public static final String URL_PATH_SEPARATOR = "/";
 
     public static final String USER_AVATAR_DIRECTORY = "users/avatar";

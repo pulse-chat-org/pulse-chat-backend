@@ -3,15 +3,11 @@ package com.example.chat.security;
 import java.io.IOException;
 import java.util.Map;
 
+import com.example.chat.constants.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.example.chat.constants.ErrorCodeConstants;
-import com.example.chat.constants.ErrorMessageConstants;
-import com.example.chat.constants.FirebaseConstants;
-import com.example.chat.constants.HttpConstants;
-import com.example.chat.constants.ResponseFieldConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
@@ -28,13 +24,22 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final FirebaseApp firebaseApp;
+    private final PrivateAccessPolicy privateAccessPolicy;
 
-    public FirebaseAuthFilter(FirebaseApp firebaseApp) {
+    public FirebaseAuthFilter(FirebaseApp firebaseApp, PrivateAccessPolicy privateAccessPolicy) {
         this.firebaseApp = firebaseApp;
+        this.privateAccessPolicy = privateAccessPolicy;
     }
 
     private Map<String, String> err(String code, String text) {
         return Map.of(ResponseFieldConstants.ERROR_CODE, code, ResponseFieldConstants.ERROR_TEXT, text);
+    }
+
+    private void forbidden(HttpServletResponse response, String code, String message)
+            throws IOException {
+        response.setStatus(HttpStatus.FORBIDDEN.value());
+        response.setContentType(HttpConstants.JSON_CONTENT_TYPE);
+        response.getWriter().write(mapper.writeValueAsString(err(code, message)));
     }
 
     @Override
@@ -42,6 +47,14 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String path = request.getRequestURI();
+
+        if (privateAccessPolicy.isEnabled() && path.startsWith("/api/admin/auth/register")) {
+            forbidden(response,
+                    PrivateAccessConstants.REGISTRATION_CLOSED_CODE,
+                    PrivateAccessConstants.REGISTRATION_CLOSED_MESSAGE);
+            return;
+        }
+
         // allow unauthenticated admin auth endpoints
         if (path.startsWith("/api/admin/auth")) {
             filterChain.doFilter(request, response);
@@ -62,6 +75,14 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
         String idToken = auth.substring(HttpConstants.BEARER_PREFIX.length());
         try {
             FirebaseToken decoded = FirebaseAuth.getInstance(firebaseApp).verifyIdToken(idToken, true);
+
+            if (!privateAccessPolicy.allows(decoded.getUid())) {
+                forbidden(response,
+                        PrivateAccessConstants.ACCESS_DENIED_CODE,
+                        PrivateAccessConstants.ACCESS_DENIED_MESSAGE);
+                return;
+            }
+
             // Optionally set attribute for downstream controllers
             request.setAttribute(FirebaseConstants.UID_REQUEST_ATTRIBUTE, decoded.getUid());
             filterChain.doFilter(request, response);

@@ -1,5 +1,7 @@
 package com.example.chat.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +27,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final S3StorageService s3StorageService;
     private final TransactionTemplate transactionTemplate;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public UserService(UserRepository userRepository,
                        S3StorageService s3StorageService,
@@ -58,7 +62,7 @@ public class UserService {
             UserProfileUpdateRequest request
     ) {
         User currentUser = requireUserByFirebaseUid(firebaseUid);
-        String previousAvatarKey = currentUser.getAvatarObjectKey();
+        String previousAvatarKey;
         String uploadedAvatarKey = uploadAvatarIfPresent(
                 currentUser.getId(),
                 request
@@ -67,16 +71,26 @@ public class UserService {
         try {
             String finalUploadedAvatarKey = uploadedAvatarKey;
 
-            transactionTemplate.executeWithoutResult(status -> {
-                User user = requireUserByFirebaseUid(firebaseUid);
+            previousAvatarKey = transactionTemplate.execute(status -> {
+                User user = userRepository.findByFirebaseUidForUpdate(firebaseUid)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, ErrorMessageConstants.USER_NOT_FOUND));
+                // The initial lookup may still be cached while another upload has committed.
+                entityManager.refresh(user);
+                String oldAvatarKey = user.getAvatarObjectKey();
 
                 applyProfileChanges(user, request);
 
                 if (finalUploadedAvatarKey != null) {
+                    s3StorageService.activateAvatar(finalUploadedAvatarKey);
                     user.setAvatarObjectKey(finalUploadedAvatarKey);
                 }
 
                 userRepository.saveAndFlush(user);
+                if (finalUploadedAvatarKey != null) {
+                    s3StorageService.retireAvatar(oldAvatarKey);
+                }
+                return oldAvatarKey;
             });
         } catch (RuntimeException exception) {
             deleteQuietly(uploadedAvatarKey);

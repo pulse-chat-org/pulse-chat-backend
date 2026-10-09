@@ -6,6 +6,8 @@ import com.example.chat.notification.PushNotification;
 import com.example.chat.notification.PushNotificationException;
 import com.example.chat.notification.PushNotificationGateway;
 import com.example.chat.repository.DeviceRepository;
+import com.example.chat.repository.UserRepository;
+import com.example.chat.security.PrivateAccessPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +37,12 @@ class NotificationOutboxProcessorTest {
     @Mock
     private PushNotificationGateway pushGateway;
 
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private PrivateAccessPolicy privateAccessPolicy;
+
     private NotificationOutboxProcessor processor;
 
     @BeforeEach
@@ -43,6 +51,8 @@ class NotificationOutboxProcessorTest {
                 claimService,
                 deviceRepository,
                 pushGateway,
+                userRepository,
+                privateAccessPolicy,
                 50,
                 60,
                 5,

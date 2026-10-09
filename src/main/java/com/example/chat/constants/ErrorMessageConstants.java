@@ -24,6 +24,8 @@ public final class ErrorMessageConstants {
     public static final String FIREBASE_API_KEY_NOT_CONFIGURED = "FIREBASE_WEB_API_KEY not configured";
     public static final String AVATAR_EMPTY =
             "Avatar file must not be empty";
+    public static final String MEDIA_UPLOAD_DISABLED =
+            "Media uploads are disabled";
     public static final String AVATAR_TOO_LARGE =
             "Avatar file must not exceed 5 MB";
     public static final String AVATAR_TYPE_UNSUPPORTED =

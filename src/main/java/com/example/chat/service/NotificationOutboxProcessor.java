@@ -2,12 +2,15 @@ package com.example.chat.service;
 
 import com.example.chat.constants.NotificationConstants;
 import com.example.chat.constants.OutboxConstants;
+import com.example.chat.constants.PrivateAccessConstants;
 import com.example.chat.model.Device;
 import com.example.chat.notification.ClaimedOutboxEvent;
 import com.example.chat.notification.PushNotification;
 import com.example.chat.notification.PushNotificationException;
 import com.example.chat.notification.PushNotificationGateway;
 import com.example.chat.repository.DeviceRepository;
+import com.example.chat.repository.UserRepository;
+import com.example.chat.security.PrivateAccessPolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,6 +33,8 @@ public class NotificationOutboxProcessor {
     private final OutboxClaimService claimService;
     private final DeviceRepository deviceRepository;
     private final PushNotificationGateway pushGateway;
+    private final UserRepository userRepository;
+    private final PrivateAccessPolicy privateAccessPolicy;
     private final int batchSize;
     private final int leaseSeconds;
     private final int maxAttempts;
@@ -41,6 +46,8 @@ public class NotificationOutboxProcessor {
             OutboxClaimService claimService,
             DeviceRepository deviceRepository,
             PushNotificationGateway pushGateway,
+            UserRepository userRepository,
+            PrivateAccessPolicy privateAccessPolicy,
             @Value(OutboxConstants.BATCH_SIZE_PROPERTY) int batchSize,
             @Value(OutboxConstants.LEASE_SECONDS_PROPERTY) int leaseSeconds,
             @Value(OutboxConstants.MAX_ATTEMPTS_PROPERTY) int maxAttempts,
@@ -51,6 +58,8 @@ public class NotificationOutboxProcessor {
         this.claimService = claimService;
         this.deviceRepository = deviceRepository;
         this.pushGateway = pushGateway;
+        this.userRepository = userRepository;
+        this.privateAccessPolicy = privateAccessPolicy;
         this.batchSize = batchSize;
         this.leaseSeconds = leaseSeconds;
         this.maxAttempts = maxAttempts;
@@ -77,6 +86,15 @@ public class NotificationOutboxProcessor {
 
     void process(ClaimedOutboxEvent event) {
         try {
+            if (privateAccessPolicy.isEnabled()) {
+                boolean allowed = userRepository.findFirebaseUidById(event.recipientId())
+                        .map(privateAccessPolicy::allows)
+                        .orElse(false);
+                if (!allowed) {
+                    claimService.markSkipped(event, PrivateAccessConstants.ACCESS_DENIED_CODE);
+                    return;
+                }
+            }
             List<Device> devices = deviceRepository
                     .findByUserIdAndEnabledTrueAndFcmTokenIsNotNull(event.recipientId());
             for (Device device : devices) {

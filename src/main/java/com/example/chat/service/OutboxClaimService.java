@@ -41,6 +41,16 @@ public class OutboxClaimService {
     }
 
     @Transactional
+    public void markSkipped(ClaimedOutboxEvent claimedEvent, String reason) {
+        findCurrentAttempt(claimedEvent).ifPresent(event -> {
+            event.setStatus(NotificationOutboxStatus.SKIPPED);
+            event.setProcessedAt(LocalDateTime.now());
+            event.setLastError(truncate(reason));
+            outboxRepository.save(event);
+        });
+    }
+
+    @Transactional
     public void markFailed(
             ClaimedOutboxEvent claimedEvent,
             String error,
