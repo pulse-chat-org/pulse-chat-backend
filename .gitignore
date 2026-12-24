@@ -51,6 +51,9 @@ build/
 *.pem
 *.jks
 *.keystore
+*.p12
+**/play-publisher*.json
+**/*accessKeys*.csv
 !android/app/debug.keystore
 
 # Firebase client configuration
