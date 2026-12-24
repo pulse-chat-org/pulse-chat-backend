@@ -37,7 +37,7 @@ REST API for the Pulse Chat mobile apps. It handles Firebase-authenticated users
 
 ## Related Repositories
 
-All three repositories are private and belong to the same GitHub organization.
+All three repositories belong to the `pulse-chat-org` GitHub organization.
 
 | Repository | Description |
 |---|---|
