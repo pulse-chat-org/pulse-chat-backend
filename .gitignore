@@ -64,6 +64,7 @@ build/
 # AI tool generated
 graphify-out/*
 **/*.md
+!/README.md
 
 # macOS
 .DS_Store
