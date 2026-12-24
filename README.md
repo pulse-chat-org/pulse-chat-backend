@@ -260,7 +260,14 @@ Both environments use the same configuration names. Values, credentials and reso
 | Database | `pulse_chat` on `localhost:5432`, user `postgres` (hard-coded in `application.properties`) | `pulse_chat_staging` in the `db` container, app role `pulse_chat_staging_app` (set in `compose.staging.yaml`) |
 | Schema handling | `ddl-auto=update`; Flyway `baseline-on-migrate=true` at version 2 | `ddl-auto=validate`; Flyway baseline-on-migrate disabled |
 
-All of these files are git-ignored and kept out of the Docker build context by `.dockerignore`. The repo has no tracked env template; use the tables below.
+All of these files are git-ignored and kept out of the Docker build context by `.dockerignore`. Start from the tracked template `.env.example` at the repo root, then fill in the values using the tables below:
+
+```bash
+cp .env.example .env            # developer laptop (local)
+cp .env.example .env.staging    # staging; then copy .env.staging to the staging server
+```
+
+The template leaves secrets, credential file paths and required values empty, and sets every other optional variable to its default in code. Its first block (`DB_ADMIN_PASSWORD`, `SERVER_DOMAIN`, `BACKEND_IMAGE`) is used only by Docker Compose on staging; the app ignores it locally. Fill in `GOOGLE_APPLICATION_CREDENTIALS` and `MEDIA_SIGNED_URL_PRIVATE_KEY_FILE` with the paths from the table below; an empty `GOOGLE_APPLICATION_CREDENTIALS` overrides the built-in default.
 
 **Application variables**: set them in `.env` (local) and in `.env.staging` (staging).
 
