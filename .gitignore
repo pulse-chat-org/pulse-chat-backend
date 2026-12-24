@@ -69,3 +69,9 @@ graphify-out/*
 
 # macOS
 .DS_Store
+
+# Build logs and outputs
+*.log
+logs/
+hs_err_pid*
+replay_pid*
